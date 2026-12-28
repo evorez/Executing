@@ -28,10 +28,13 @@ BASELINE = {
     "items_no_key": 10,
     "text_literals": 153,
     "a11y_literals": 31,
-    "previews": 15,
+    "previews": 18,
     "raw_colors": 1194,
     "wall_clock": 68,
 }
+
+# Metrics where more is better: losing one is the regression.
+FLOORS = {"previews"}
 
 RULES = {
     "big_files": "no new file above 800 lines",
@@ -39,7 +42,7 @@ RULES = {
     "items_no_key": "zero new unkeyed lazy items",
     "text_literals": "new copy via stringResource",
     "a11y_literals": "TalkBack labels via stringResource(R.string.a11y_*)",
-    "previews": "every new screen ships a @Preview",
+    "previews": "no screen loses its @Preview (floor)",
     "wall_clock": "zero new System.currentTimeMillis() in ui/",
 }
 
@@ -110,7 +113,11 @@ def main() -> int:
     violations = []
     for key, base in BASELINE.items():
         now = got[key]
-        bad = now > base and key in RULES
+        if key in FLOORS:
+            # a floor, not a cap: previews may only grow
+            bad = now < base and key in RULES
+        else:
+            bad = now > base and key in RULES
         if bad:
             violations.append(f"{key}: {now} > baseline {base} — {RULES[key]}")
         flag = "  ✗" if bad else ""

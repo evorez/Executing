@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import `in`.evorez.executing.data.backup.AndroidBackupDocumentStorage
 import `in`.evorez.executing.data.backup.BackupInputFormat
+import `in`.evorez.executing.data.backup.BackupDiagnostics
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupPreview
 import `in`.evorez.executing.data.backup.RestoreMode
@@ -70,6 +71,8 @@ import `in`.evorez.executing.data.backup.CloudWriteOutcome
 import `in`.evorez.executing.data.backup.PasswordStrengthAdvisor
 import `in`.evorez.executing.data.backup.PasswordStrengthTier
 import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.engine.BackupFreshness
+import `in`.evorez.executing.domain.engine.BackupStatus
 import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.permissions.VisualPermissionKind
 import `in`.evorez.executing.ui.components.permissions.VisualPermissionPrimerSheet
@@ -125,7 +128,10 @@ fun BackupRestoreScreen(
     onCreateEncryptedBackupWithVoice: (suspend (CharArray, Boolean) -> String)? = null,
     onCreateBackupJsonWithVoice: (suspend (Boolean) -> String)? = null,
     onOpenMarkdownExport: () -> Unit = {},
-    onOpenAccountCloudBackup: () -> Unit = {}
+    onOpenAccountCloudBackup: () -> Unit = {},
+    // Owner spec 2026-12-24: one switch governs automatic backup; the screen itself is exactly
+    // two destinations (Drive / Local) so nothing else competes with them.
+    onSetAutoBackup: (Boolean) -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val context = LocalContext.current
@@ -168,6 +174,9 @@ fun BackupRestoreScreen(
     var replaceConfirmText by remember { mutableStateOf("") }
     var restorePhase by remember { mutableStateOf(RestorePhase.IDLE) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    // Advanced Drive tooling (folder linking, single-file export, plaintext) sits one tap away and
+    // closed by default: the screen offers two destinations and one switch, nothing else competing.
+    var advancedToolsOpen by remember { mutableStateOf(false) }
 
     fun wipeExportPassword() {
         pendingExportPasswordChars?.fill('\u0000')
@@ -778,20 +787,53 @@ fun BackupRestoreScreen(
             item {
                 val cloud = settings.cloudAccountV1
                 ExecutingCard(elevated = true) {
-                    Text(stringResource(R.string.ui_google_account_automatic_cloud_backup),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
-                        color = colors.accent
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = if (cloud.isSignedIn) {
-                            "${cloud.signedInEmail} · ${if (cloud.autoCloudBackupEnabled) "Auto Backup On" else "Connected"}"
-                        } else {
-                            "Sign in with Google for automatic Google Drive appDataFolder backup & seamless recovery."
-                        },
+                        text = stringResource(R.string.ui_backup_opt_drive),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.ui_backup_opt_drive_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    // Honest status: the label reports the last successful write and its age, never a
+                    // signed-in account dressed up as a finished backup.
+                    val backupStatus = remember(cloud.isSignedIn, settings.lastCloudSyncAtMillis) {
+                        BackupStatus.describe(
+                            signedIn = cloud.isSignedIn,
+                            lastBackupAtMillis = settings.lastCloudSyncAtMillis,
+                            nowMillis = BackupStatus.now()
+                        )
+                    }
+                    Text(
+                        text = when (backupStatus.freshness) {
+                            BackupFreshness.NOT_CONNECTED -> stringResource(R.string.ui_backup_status_not_connected)
+                            BackupFreshness.NEVER -> stringResource(R.string.ui_backup_status_never)
+                            BackupFreshness.JUST_NOW -> stringResource(R.string.ui_backup_status_just_now)
+                            BackupFreshness.HOURS_AGO ->
+                                stringResource(R.string.ui_backup_status_hours, backupStatus.amount)
+                            BackupFreshness.DAYS_AGO ->
+                                stringResource(R.string.ui_backup_status_days, backupStatus.amount)
+                            BackupFreshness.WEEKS_AGO ->
+                                stringResource(R.string.ui_backup_status_weeks, backupStatus.amount)
+                            BackupFreshness.MONTHS_AGO ->
+                                stringResource(R.string.ui_backup_status_months, backupStatus.amount)
+                        },
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = if (backupStatus.freshness == BackupFreshness.NEVER ||
+                            backupStatus.freshness == BackupFreshness.NOT_CONNECTED
+                        ) colors.warning else colors.textSecondary
+                    )
+                    if (cloud.isSignedIn) {
+                        Text(
+                            text = "${cloud.signedInEmail} · ${if (cloud.autoCloudBackupEnabled) "Auto Backup On" else "Auto Backup Off"}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.textSecondary
+                        )
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
                     Button(
                         onClick = onOpenAccountCloudBackup,
@@ -822,11 +864,18 @@ fun BackupRestoreScreen(
                     }
                 }
                 ExecutingCard(elevated = true) {
-                    Text(stringResource(R.string.ui_local_storage_backup_status),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                    Text(
+                        text = stringResource(R.string.ui_backup_opt_local),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = colors.textPrimary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.ui_backup_opt_local_desc),
+                        style = MaterialTheme.typography.bodySmall,
                         color = colors.textSecondary
                     )
-                    Spacer(modifier = Modifier.height(6.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "$habitCount tasks · $logCount logs · $journalCount journal entries",
                         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
@@ -876,6 +925,57 @@ fun BackupRestoreScreen(
                 }
             }
 
+            item {
+                val cloud = settings.cloudAccountV1
+                ExecutingCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.ui_backup_auto_title),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = colors.textPrimary
+                            )
+                            Text(
+                                text = if (!cloud.isSignedIn) {
+                                    "Sign in to Google Drive first; after that backups run on their own."
+                                } else if (cloud.autoCloudBackupEnabled) {
+                                    "On · snapshots are written automatically"
+                                } else {
+                                    "Off · backups happen only when you tap"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                        }
+                        Switch(
+                            checked = cloud.autoCloudBackupEnabled,
+                            enabled = cloud.isSignedIn,
+                            onCheckedChange = { onSetAutoBackup(it) }
+                        )
+                    }
+                }
+            }
+
+            item {
+                OutlinedButton(
+                    onClick = { advancedToolsOpen = !advancedToolsOpen },
+                    modifier = Modifier.fillMaxWidth().height(44.dp),
+                    shape = RoundedCornerShape(ExecutingRadii.pill)
+                ) {
+                    Text(
+                        text = stringResource(
+                            if (advancedToolsOpen) R.string.ui_backup_advanced_hide
+                            else R.string.ui_backup_advanced_show
+                        ),
+                        color = colors.textSecondary
+                    )
+                }
+            }
+
+            if (advancedToolsOpen) {
             item {
                 ExecutingCard(elevated = true) {
                     Row(
@@ -979,32 +1079,9 @@ fun BackupRestoreScreen(
                     ) { Text(stringResource(R.string.ui_markdown_obsidian_export), color = colors.accent) }
                 }
             }
-
-            item {
-                ExecutingCard {
-                    Text(stringResource(R.string.ui_restore_from_backup),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
-                        color = colors.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(stringResource(R.string.ui_supports_encrypted_execbak_backups_and_json_backups_files),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.textSecondary
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedButton(
-                        onClick = {
-                            launchSafPickerSafelyBackup(
-                                onError = { msg -> statusIsError = true; statusMsg = msg }
-                            ) { backupOpener.launch(arrayOf("*/*")) }
-                        },
-                        enabled = !isWorking,
-                        modifier = Modifier.fillMaxWidth().height(48.dp),
-                        shape = RoundedCornerShape(ExecutingRadii.pill)
-                    ) { Text(stringResource(R.string.ui_restore_backup_execbak_or_json), color = colors.textPrimary) }
-                }
             }
 
+            if (advancedToolsOpen) {
             item {
                 val isDriveLinked = settings.cloudSyncUri.isNotBlank()
                 val isSyncActive = settings.cloudSyncEnabled && isDriveLinked
@@ -1157,6 +1234,32 @@ fun BackupRestoreScreen(
                             shape = RoundedCornerShape(ExecutingRadii.pill)
                         ) { Text(stringResource(R.string.ui_unencrypted_backup_to_drive), color = colors.textSecondary) }
                     }
+                }
+            }
+            }
+
+            item {
+                ExecutingCard {
+                    Text(stringResource(R.string.ui_restore_from_backup),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(stringResource(R.string.ui_supports_encrypted_execbak_backups_and_json_backups_files),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    OutlinedButton(
+                        onClick = {
+                            launchSafPickerSafelyBackup(
+                                onError = { msg -> statusIsError = true; statusMsg = msg }
+                            ) { backupOpener.launch(arrayOf("*/*")) }
+                        },
+                        enabled = !isWorking,
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        shape = RoundedCornerShape(ExecutingRadii.pill)
+                    ) { Text(stringResource(R.string.ui_restore_backup_execbak_or_json), color = colors.textPrimary) }
                 }
             }
 
@@ -1402,10 +1505,21 @@ fun BackupRestoreScreen(
                     if (res.isSuccess) {
                         restorePhase = RestorePhase.SUCCESS
                         statusIsError = false
-                        statusMsg = if (chosenMode == RestoreMode.MERGE) {
+                        val merged = if (chosenMode == RestoreMode.MERGE) {
                             "Backup merged successfully. Nothing that was already on this device was removed."
                         } else {
                             "Backup restored successfully. Previous local data was replaced."
+                        }
+                        // Anything the restore had to drop is said out loud, once. Silence here was the
+                        // reason a lost voice clip could go unnoticed for weeks.
+                        val dropped = BackupDiagnostics.drain()
+                        statusMsg = if (dropped.isEmpty()) {
+                            merged
+                        } else {
+                            merged + " " + context.getString(
+                                R.string.ui_backup_restore_incomplete,
+                                dropped.size
+                            )
                         }
                     } else {
                         restorePhase = RestorePhase.FAILED
@@ -1465,7 +1579,7 @@ private fun EncryptedBackupCreatePasswordDialog(
     // P1.3: a password under 8 characters gets an explicit warning but is still allowed.
     val isWeakLength = password.isNotEmpty() && password.length < 8
     val passwordsMatch = password.isNotEmpty() && password == confirmPassword
-    val canSubmit = password.isNotEmpty() && passwordsMatch
+    val canSubmit = PasswordStrengthAdvisor.acceptsForBackup(password.toCharArray()) && passwordsMatch
 
     val tierColor = when (assessment.tier) {
         PasswordStrengthTier.WEAK -> colors.warning

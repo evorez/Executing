@@ -3,6 +3,7 @@ package `in`.evorez.executing.data.cloud
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import `in`.evorez.executing.R
 import `in`.evorez.executing.data.backup.BackupManager
 import `in`.evorez.executing.data.backup.BackupPreview
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -130,7 +131,7 @@ class CloudAccountController(
             _uiState.update {
                 it.copy(
                     isBusy = true,
-                    busyLabel = "Signing in with Google...",
+                    busyLabel = appContext.getString(R.string.cloud_msg_signing_in_with_google),
                     statusMessage = null,
                     errorMessage = null,
                     isRetryableError = false
@@ -188,7 +189,7 @@ class CloudAccountController(
                             signedInAtMillis = profile.signedInAtMillis,
                             lastBoundAccountKey = profile.accountKey,
                             lastCloudStatus = CloudBackupSyncStatus.CHECKING.name,
-                            lastCloudStatusMessage = "Checking Google Drive backups...",
+                            lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_checking_google_drive_backups),
                             unconfiguredAuthBypassed = false
                         )
                     )
@@ -225,7 +226,7 @@ class CloudAccountController(
                 // sign-in is resumed from the persisted CHECKING status on the next launch.
                 if (SessionWorkspaceBinder.bindAccount(appContext, profile.accountKey)) {
                     _uiState.update {
-                        it.copy(isBusy = true, busyLabel = "Opening your private workspace...")
+                        it.copy(isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_opening_your_private_workspace))
                     }
                     SessionWorkspaceBinder.restartProcess(appContext)
                     return
@@ -333,7 +334,7 @@ class CloudAccountController(
                     cloudAccountV1 = cur.cloudAccountV1.copy(
                         unconfiguredAuthBypassed = true,
                         lastCloudStatus = CloudBackupSyncStatus.NOT_CONFIGURED.name,
-                        lastCloudStatusMessage = "Google Auth not configured in this developer build."
+                        lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_google_auth_not_configured)
                     )
                 )
             }
@@ -352,7 +353,7 @@ class CloudAccountController(
                         driveAuthorized = false,
                         autoCloudBackupEnabled = false,
                         lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
-                        lastCloudStatusMessage = "Signed in locally. Connect Google Drive anytime in Account & Cloud Backup."
+                        lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_signed_in_locally_connect)
                     )
                 )
             }
@@ -379,7 +380,7 @@ class CloudAccountController(
             _uiState.update {
                 it.copy(
                     isBusy = true,
-                    busyLabel = "Connecting Google Drive backup...",
+                    busyLabel = appContext.getString(R.string.cloud_msg_connecting_google_drive_backup),
                     errorMessage = null,
                     statusMessage = null
                 )
@@ -403,7 +404,7 @@ class CloudAccountController(
         _uiState.update {
             it.copy(
                 isBusy = true,
-                busyLabel = "Connecting Google Drive backup...",
+                busyLabel = appContext.getString(R.string.cloud_msg_connecting_google_drive_backup),
                 errorMessage = null,
                 statusMessage = null
             )
@@ -442,7 +443,7 @@ class CloudAccountController(
                         cloudAccountV1 = it.cloudAccountV1.copy(
                             driveAuthorized = false,
                             lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
-                            lastCloudStatusMessage = "Google Drive backup permission declined. Core features stay available locally."
+                            lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_google_drive_backup_permission)
                         )
                     )
                 }
@@ -450,7 +451,7 @@ class CloudAccountController(
                     it.copy(
                         isBusy = false,
                         busyLabel = "",
-                        statusMessage = "Google Drive backup was skipped — you can connect it later from Settings."
+                        statusMessage = appContext.getString(R.string.cloud_msg_google_drive_backup_was)
                     )
                 }
             }
@@ -479,7 +480,7 @@ class CloudAccountController(
         scope.launch {
             val snap = prefs.getSnapshot()
             val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
-            _uiState.update { it.copy(activeModal = null, isBusy = true, busyLabel = "Verifying Google Drive access...") }
+            _uiState.update { it.copy(activeModal = null, isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_verifying_google_drive_access)) }
             when (val outcome = driveAuthClient.parseConsentActivityResult(appContext, profile.accountKey, data)) {
                 is DriveAuthOutcome.Authorized -> {
                     val mismatchMsg = verifyTokenAccountMatchesProfile(profile, outcome.accessToken)
@@ -492,7 +493,7 @@ class CloudAccountController(
                             cloudAccountV1 = it.cloudAccountV1.copy(
                                 driveAuthorized = true,
                                 lastCloudStatus = CloudBackupSyncStatus.IDLE.name,
-                                lastCloudStatusMessage = "Google Drive appDataFolder connected."
+                                lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_google_drive_appdatafolder_connected)
                             )
                         )
                     }
@@ -514,7 +515,7 @@ class CloudAccountController(
                             cloudAccountV1 = it.cloudAccountV1.copy(
                                 driveAuthorized = false,
                                 lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
-                                lastCloudStatusMessage = "Google Drive permission was not granted."
+                                lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_google_drive_permission_was)
                             )
                         )
                     }
@@ -522,7 +523,7 @@ class CloudAccountController(
                         it.copy(
                             isBusy = false,
                             busyLabel = "",
-                            statusMessage = "Google Drive permission cancelled. Local data remains intact."
+                            statusMessage = appContext.getString(R.string.cloud_msg_google_drive_permission_cancelled)
                         )
                     }
                 }
@@ -557,7 +558,7 @@ class CloudAccountController(
         profile: GoogleAccountProfile,
         accessToken: String
     ) {
-        _uiState.update { it.copy(isBusy = true, busyLabel = "Checking for existing cloud backups...") }
+        _uiState.update { it.copy(isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_checking_for_existing_cloud)) }
         var discovery = CloudBackupCoordinator.discoverBackups(accessToken, profile.accountKey, remoteStorage)
         if (discovery is CloudDiscoveryOutcome.Failed && discovery.error is RemoteCloudError.Unauthorized) {
             driveAuthClient.invalidateToken(profile.accountKey)
@@ -619,7 +620,7 @@ class CloudAccountController(
                             driveAuthorized = true,
                             autoCloudBackupEnabled = if (!hasLocalData) true else cur.cloudAccountV1.autoCloudBackupEnabled,
                             lastCloudStatus = CloudBackupSyncStatus.IDLE.name,
-                            lastCloudStatusMessage = "No prior cloud backup found for this account."
+                            lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_no_prior_cloud_backup)
                         ).withGenerations(emptyList())
                     )
                 }
@@ -662,7 +663,7 @@ class CloudAccountController(
                         cloudAccountV1 = cur.cloudAccountV1.copy(
                             driveAuthorized = true,
                             lastCloudStatus = CloudBackupSyncStatus.IDLE.name,
-                            lastCloudStatusMessage = "Found ${gens.size} cloud backup snapshot(s)."
+                            lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_found_snapshots, gens.size)
                         ).withGenerations(gens)
                     )
                 }
@@ -753,7 +754,7 @@ class CloudAccountController(
             _uiState.update {
                 it.copy(
                     isBusy = true,
-                    busyLabel = "Backing up to Google Drive...",
+                    busyLabel = appContext.getString(R.string.cloud_msg_backing_up_to_google),
                     activeModal = null,
                     errorMessage = null,
                     statusMessage = null
@@ -791,7 +792,7 @@ class CloudAccountController(
                 }
                 DriveAuthOutcome.Cancelled -> {
                     resolvedPassword?.fill('\u0000')
-                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = "Drive authorization cancelled.") }
+                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = appContext.getString(R.string.cloud_msg_drive_authorization_cancelled)) }
                 }
                 is DriveAuthOutcome.Failed -> {
                     resolvedPassword?.fill('\u0000')
@@ -868,7 +869,7 @@ class CloudAccountController(
                         isBusy = false,
                         busyLabel = "",
                         discoveredGenerations = outcome.activeGenerations,
-                        statusMessage = "Cloud backup saved & verified (${outcome.activeGenerations.size} snapshot(s) kept)."
+                        statusMessage = appContext.getString(R.string.cloud_msg_saved_verified, outcome.activeGenerations.size)
                     )
                 }
             }
@@ -877,7 +878,7 @@ class CloudAccountController(
                     it.copy(
                         isBusy = false,
                         busyLabel = "",
-                        statusMessage = "Cloud backup is already up to date."
+                        statusMessage = appContext.getString(R.string.cloud_msg_cloud_backup_is_already)
                     )
                 }
             }
@@ -886,7 +887,7 @@ class CloudAccountController(
                     it.copy(
                         isBusy = false,
                         busyLabel = "",
-                        errorMessage = "Empty database protection: create a habit, task, or journal entry before uploading so existing cloud backups are never overwritten with an empty workspace.",
+                        errorMessage = appContext.getString(R.string.cloud_msg_empty_db_protection_explained),
                         isRetryableError = false
                     )
                 }
@@ -942,7 +943,7 @@ class CloudAccountController(
             _uiState.update {
                 it.copy(
                     isBusy = true,
-                    busyLabel = "Restoring cloud backup...",
+                    busyLabel = appContext.getString(R.string.cloud_msg_restoring_cloud_backup),
                     activeModal = null,
                     errorMessage = null,
                     statusMessage = null
@@ -974,7 +975,7 @@ class CloudAccountController(
                 }
                 DriveAuthOutcome.Cancelled -> {
                     passwordChars?.fill('\u0000')
-                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = "Drive authorization cancelled.") }
+                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = appContext.getString(R.string.cloud_msg_drive_authorization_cancelled)) }
                 }
                 is DriveAuthOutcome.Failed -> {
                     passwordChars?.fill('\u0000')
@@ -1036,7 +1037,11 @@ class CloudAccountController(
                         isBusy = false,
                         busyLabel = "",
                         activeModal = if (navigateHomeOnSuccess) CloudAccountFlowModal.AutoRestoreCompleted(outcome.preview) else null,
-                        statusMessage = "Restored ${outcome.preview.habitCount} habits, ${outcome.preview.journalCount} journal entries & settings.",
+                        statusMessage = appContext.getString(
+                            R.string.cloud_msg_restored_summary,
+                            outcome.preview.habitCount,
+                            outcome.preview.journalCount
+                        ),
                         pendingPostAuthNavigation = if (navigateHomeOnSuccess) StartupDestination.HOME else null
                     )
                 }
@@ -1102,7 +1107,7 @@ class CloudAccountController(
                     it.copy(
                         activeModal = CloudAccountFlowModal.PasswordPromptForBackup(
                             isSwitchToEncrypted = true,
-                            errorMessage = "Enter a non-empty backup password."
+                            errorMessage = appContext.getString(R.string.cloud_msg_enter_a_non_empty)
                         )
                     )
                 }
@@ -1121,7 +1126,7 @@ class CloudAccountController(
                     passwordChars.fill('\u0000')
                     _uiState.update {
                         it.copy(
-                            errorMessage = "Android Keystore unavailable on this device for unattended encryption. You can still use manual password-protected backups without saving the key."
+                            errorMessage = appContext.getString(R.string.cloud_msg_keystore_unavailable_explained)
                         )
                     }
                     return@launch
@@ -1166,13 +1171,13 @@ class CloudAccountController(
                     cloudAccountV1 = cur.cloudAccountV1.copy(
                         encryptionMode = CloudBackupEncryptionMode.STANDARD.name,
                         unattendedPasswordConsentGranted = false,
-                        lastCloudStatusMessage = "Mode A active: standard Google-account-protected Drive backup."
+                        lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_mode_a_active_standard)
                     )
                 )
             }
             CloudBackupScheduler.reconcileSchedule(appContext, prefs.getSnapshot())
             _uiState.update {
-                it.copy(statusMessage = "Switched to Standard Drive Backup (no extra user-password layer).")
+                it.copy(statusMessage = appContext.getString(R.string.cloud_msg_switched_to_standard_drive))
             }
         }
     }
@@ -1213,12 +1218,12 @@ class CloudAccountController(
                         driveAuthorized = false,
                         autoCloudBackupEnabled = false,
                         lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
-                        lastCloudStatusMessage = "Google Drive disconnected. Local data and existing cloud snapshots remain intact."
+                        lastCloudStatusMessage = appContext.getString(R.string.cloud_msg_google_drive_disconnected_local)
                     )
                 )
             }
             _uiState.update {
-                it.copy(statusMessage = "Google Drive backup disconnected. Your local data is untouched.")
+                it.copy(statusMessage = appContext.getString(R.string.cloud_msg_google_drive_backup_disconnected))
             }
         }
     }
@@ -1227,7 +1232,7 @@ class CloudAccountController(
         scope.launch {
             val snap = prefs.getSnapshot()
             val profile = snap.cloudAccountV1.toProfileOrNull() ?: return@launch
-            _uiState.update { it.copy(isBusy = true, busyLabel = "Deleting cloud backups...", errorMessage = null) }
+            _uiState.update { it.copy(isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_deleting_cloud_backups), errorMessage = null) }
             when (val auth = driveAuthClient.authorizeDriveAppData(appContext, profile.email, profile.accountKey)) {
                 is DriveAuthOutcome.Authorized -> {
                     val mismatchMsg = verifyTokenAccountMatchesProfile(profile, auth.accessToken)
@@ -1235,7 +1240,9 @@ class CloudAccountController(
                         handleDriveAccountMismatch(profile.accountKey, mismatchMsg)
                         return@launch
                     }
-                    var res = CloudBackupCoordinator.deleteAllCloudBackups(prefs, remoteStorage, auth.accessToken, profile.accountKey)
+                    var res = CloudBackupCoordinator.deleteAllCloudBackups(
+                        prefs, remoteStorage, auth.accessToken, profile.accountKey, context = appContext
+                    )
                     if (res is RemoteCloudResult.Failure && res.error is RemoteCloudError.Unauthorized) {
                         driveAuthClient.invalidateToken(profile.accountKey)
                         val refreshed = driveAuthClient.authorizeDriveAppData(
@@ -1245,7 +1252,9 @@ class CloudAccountController(
                             forceRefresh = true
                         )
                         if (refreshed is DriveAuthOutcome.Authorized) {
-                            res = CloudBackupCoordinator.deleteAllCloudBackups(prefs, remoteStorage, refreshed.accessToken, profile.accountKey)
+                            res = CloudBackupCoordinator.deleteAllCloudBackups(
+                            prefs, remoteStorage, refreshed.accessToken, profile.accountKey, context = appContext
+                        )
                         }
                     }
                     when (res) {
@@ -1255,7 +1264,7 @@ class CloudAccountController(
                                     isBusy = false,
                                     busyLabel = "",
                                     discoveredGenerations = emptyList(),
-                                    statusMessage = "Deleted ${res.value} cloud snapshot(s) from Google Drive."
+                                    statusMessage = appContext.getString(R.string.cloud_msg_deleted_snapshots, res.value)
                                 )
                             }
                         }
@@ -1285,7 +1294,7 @@ class CloudAccountController(
                     }
                 }
                 DriveAuthOutcome.Cancelled -> {
-                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = "Cancelled.") }
+                    _uiState.update { it.copy(isBusy = false, busyLabel = "", statusMessage = appContext.getString(R.string.cloud_msg_cancelled)) }
                 }
                 is DriveAuthOutcome.Failed -> {
                     _uiState.update { it.copy(isBusy = false, busyLabel = "", errorMessage = auth.message) }
@@ -1334,7 +1343,7 @@ class CloudAccountController(
                     errorMessage = null,
                     isRetryableError = false,
                     pendingPostAuthNavigation = null,
-                    statusMessage = "Signed out. Your local data on this device remains intact."
+                    statusMessage = appContext.getString(R.string.cloud_signed_out_message)
                 )
             }
             // Sprint 1 (Option B): lock the workspace so nothing can read the signed-out account's
@@ -1348,7 +1357,7 @@ class CloudAccountController(
 
     fun deleteLocalDataOnly(alsoSignOut: Boolean = false) {
         scope.launch {
-            _uiState.update { it.copy(isBusy = true, busyLabel = "Deleting local workspace...") }
+            _uiState.update { it.copy(isBusy = true, busyLabel = appContext.getString(R.string.cloud_msg_deleting_local_workspace)) }
             val snap = prefs.getSnapshot()
             val accountKey = snap.cloudAccountV1.signedInAccountKey
             if (alsoSignOut && accountKey.isNotBlank()) {
@@ -1376,7 +1385,7 @@ class CloudAccountController(
                     busyLabel = "",
                     activeModal = null,
                     statusMessage = if (alsoSignOut) {
-                        "Local data cleared and Google account signed out."
+                        appContext.getString(R.string.cloud_local_data_cleared_message)
                     } else {
                         "Local data cleared. Cloud backups in your Google Drive were left untouched."
                     }

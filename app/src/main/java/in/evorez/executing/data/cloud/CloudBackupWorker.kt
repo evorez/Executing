@@ -2,6 +2,8 @@ package `in`.evorez.executing.data.cloud
 
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.content.Context
+import android.util.Log
+import `in`.evorez.executing.R
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -46,7 +48,7 @@ class CloudBackupWorker(
                     it.copy(
                         cloudAccountV1 = it.cloudAccountV1.copy(
                             lastCloudStatus = CloudBackupSyncStatus.PASSWORD_REQUIRED.name,
-                            lastCloudStatusMessage = "Password prompt required for encrypted cloud backup."
+                            lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_password_prompt_required)
                         )
                     )
                 }
@@ -58,7 +60,7 @@ class CloudBackupWorker(
                     it.copy(
                         cloudAccountV1 = it.cloudAccountV1.copy(
                             lastCloudStatus = CloudBackupSyncStatus.PASSWORD_REQUIRED.name,
-                            lastCloudStatusMessage = "Re-enter your encrypted backup password in Account & Cloud Backup."
+                            lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_reenter_backup_password)
                         )
                     )
                 }
@@ -85,7 +87,7 @@ class CloudBackupWorker(
                             cloudAccountV1 = it.cloudAccountV1.copy(
                                 driveAuthorized = false,
                                 lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
-                                lastCloudStatusMessage = "Google Drive consent needs to be re-authorized."
+                                lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_drive_consent_reauthorize)
                             )
                         )
                     }
@@ -114,7 +116,7 @@ class CloudBackupWorker(
                                 cloudAccountV1 = it.cloudAccountV1.copy(
                                     driveAuthorized = false,
                                     lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
-                                    lastCloudStatusMessage = "Google Drive permission belonged to a different Google account."
+                                    lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_drive_wrong_account)
                                 )
                             )
                         }
@@ -123,9 +125,33 @@ class CloudBackupWorker(
                     }
                 }
                 is RemoteCloudResult.Failure -> {
-                    if (emailCheck.error is RemoteCloudError.InsufficientDriveConsent) {
-                        CloudBackupScheduler.cancelAllForAccount(applicationContext, requestedAccountKey)
+                    if (CloudFailurePolicy.requiresUserReauthorization(emailCheck.error)) {
+                        pauseUntilReauthorized(prefs, requestedAccountKey)
                         return Result.success()
+                    }
+                    // This branch used to fall through and carry on with the upload, so an expired
+                    // token, a dead network or a full Drive could still finish with the status
+                    // reading SYNCED - a green light over a backup that never happened. Refuse the
+                    // upload, record the real reason, and let WorkManager back off.
+                    val error = emailCheck.error
+                    // Unauthorized never reaches here: it is handled above as a re-auth.
+                    val retryable = error is RemoteCloudError.NetworkOrTransient
+                    prefs.update {
+                        it.copy(
+                            cloudAccountV1 = it.cloudAccountV1.copy(
+                                lastCloudStatus = if (retryable) {
+                                    CloudBackupSyncStatus.WAITING_NETWORK.name
+                                } else {
+                                    CloudBackupSyncStatus.FAILED.name
+                                },
+                                lastCloudStatusMessage = error.message
+                            )
+                        )
+                    }
+                    return if (retryable && runAttemptCount < MAX_RETRY_ATTEMPTS) {
+                        Result.retry()
+                    } else {
+                        Result.failure()
                     }
                 }
             }
@@ -134,48 +160,80 @@ class CloudBackupWorker(
                 it.copy(
                     cloudAccountV1 = it.cloudAccountV1.copy(
                         lastCloudStatus = CloudBackupSyncStatus.BACKING_UP.name,
-                        lastCloudStatusMessage = "Backing up to Google Drive..."
+                        lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_backing_up_to_google_drive)
                     )
                 )
             }
 
-            var outcome = CloudBackupCoordinator.performBackup(
-                db = db,
-                prefs = prefs,
-                remoteStorage = remoteClient,
-                accessToken = accessToken,
-                accountKey = requestedAccountKey,
-                mode = mode,
-                passwordChars = passwordChars?.copyOf(),
-                includeVoiceAudio = settings.voiceJournalIncludeInBackup,
-                force = force,
-                context = applicationContext
-            )
-
-            // Retry once on 401 by refreshing token silently
-            if (outcome is CloudBackupOutcome.Failed && outcome.error is RemoteCloudError.Unauthorized) {
-                authClient.invalidateToken(requestedAccountKey)
-                val refreshed = authClient.authorizeDriveAppData(
-                    context = applicationContext,
-                    email = cloud.signedInEmail,
+            val outcome = try {
+                var first = CloudBackupCoordinator.performBackup(
+                    db = db,
+                    prefs = prefs,
+                    remoteStorage = remoteClient,
+                    accessToken = accessToken,
                     accountKey = requestedAccountKey,
-                    forceRefresh = true
+                    mode = mode,
+                    passwordChars = passwordChars?.copyOf(),
+                    includeVoiceAudio = settings.voiceJournalIncludeInBackup,
+                    force = force,
+                    context = applicationContext
                 )
-                if (refreshed is DriveAuthOutcome.Authorized) {
-                    accessToken = refreshed.accessToken
-                    outcome = CloudBackupCoordinator.performBackup(
-                        db = db,
-                        prefs = prefs,
-                        remoteStorage = remoteClient,
-                        accessToken = accessToken,
+
+                // Retry once on 401 by refreshing token silently
+                if (first is CloudBackupOutcome.Failed && first.error is RemoteCloudError.Unauthorized) {
+                    authClient.invalidateToken(requestedAccountKey)
+                    val refreshed = authClient.authorizeDriveAppData(
+                        context = applicationContext,
+                        email = cloud.signedInEmail,
                         accountKey = requestedAccountKey,
-                        mode = mode,
-                        passwordChars = passwordChars?.copyOf(),
-                        includeVoiceAudio = settings.voiceJournalIncludeInBackup,
-                        force = force,
-                        context = applicationContext
+                        forceRefresh = true
+                    )
+                    if (refreshed is DriveAuthOutcome.Authorized) {
+                        accessToken = refreshed.accessToken
+                        first = CloudBackupCoordinator.performBackup(
+                                db = db,
+                                prefs = prefs,
+                                remoteStorage = remoteClient,
+                                accessToken = accessToken,
+                                accountKey = requestedAccountKey,
+                                mode = mode,
+                                passwordChars = passwordChars?.copyOf(),
+                                includeVoiceAudio = settings.voiceJournalIncludeInBackup,
+                                force = force,
+                                context = applicationContext
+                        )
+                    }
+                }
+
+                first
+            } catch (t: Throwable) {
+                // Before this, any throw from payload creation or encryption escaped doWork with the
+                // status still reading BACKING_UP, so the UI spun forever. A full disk also arrived
+                // here - and a full disk is not worth five exponential retries.
+                val diskFull = isStorageFull(t)
+                Log.w(
+                    TAG,
+                    "Cloud backup aborted before upload (diskFull=$diskFull): ${t.javaClass.simpleName}",
+                    t
+                )
+                prefs.update {
+                    it.copy(
+                        cloudAccountV1 = it.cloudAccountV1.copy(
+                            lastCloudStatus = if (diskFull) {
+                                CloudBackupSyncStatus.FAILED.name
+                            } else {
+                                CloudBackupSyncStatus.WAITING_NETWORK.name
+                            },
+                            lastCloudStatusMessage = applicationContext.getString(
+                                if (diskFull) R.string.cloud_msg_storage_full
+                                else R.string.cloud_msg_backup_interrupted
+                            )
+                        )
                     )
                 }
+                return if (diskFull) Result.failure()
+                else if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry()
+                else Result.failure()
             }
 
             when (outcome) {
@@ -185,7 +243,7 @@ class CloudBackupWorker(
                         it.copy(
                             cloudAccountV1 = it.cloudAccountV1.copy(
                                 lastCloudStatus = CloudBackupSyncStatus.SYNCED.name,
-                                lastCloudStatusMessage = "Already up to date on Google Drive."
+                                lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_already_up_to_date_drive)
                             )
                         )
                     }
@@ -196,7 +254,7 @@ class CloudBackupWorker(
                         it.copy(
                             cloudAccountV1 = it.cloudAccountV1.copy(
                                 lastCloudStatus = CloudBackupSyncStatus.IDLE.name,
-                                lastCloudStatusMessage = "Skipped empty backup to protect existing cloud snapshots."
+                                lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_empty_backup_skipped)
                             )
                         )
                     }
@@ -207,7 +265,7 @@ class CloudBackupWorker(
                         it.copy(
                             cloudAccountV1 = it.cloudAccountV1.copy(
                                 lastCloudStatus = CloudBackupSyncStatus.PASSWORD_REQUIRED.name,
-                                lastCloudStatusMessage = "Backup password required for encrypted backup."
+                                lastCloudStatusMessage = applicationContext.getString(R.string.cloud_msg_backup_password_required)
                             )
                         )
                     }
@@ -251,15 +309,11 @@ class CloudBackupWorker(
                             if (runAttemptCount < MAX_RETRY_ATTEMPTS) Result.retry() else Result.failure()
                         }
                         is RemoteCloudError.Unauthorized -> {
-                            prefs.update {
-                                it.copy(
-                                    cloudAccountV1 = it.cloudAccountV1.copy(
-                                        lastCloudStatus = CloudBackupSyncStatus.FAILED.name,
-                                        lastCloudStatusMessage = err.message
-                                    )
-                                )
-                            }
-                            if (runAttemptCount < 2) Result.retry() else Result.failure()
+                            // The token was already refreshed once above; a second 401 means the
+                            // grant itself is gone. Stop the schedule and ask for a reconnect
+                            // instead of retrying a call that cannot succeed.
+                            pauseUntilReauthorized(prefs, requestedAccountKey)
+                            Result.success()
                         }
                         is RemoteCloudError.NotFound, is RemoteCloudError.Rejected -> {
                             val msg = when (err) {
@@ -285,9 +339,50 @@ class CloudBackupWorker(
         }
     }
 
+    /**
+     * Stop automated backups for this account and put the app in the honest state: Drive is not
+     * connected, the reason is written where the UI reads it, and no worker is left scheduled to
+     * fail again in the background. The local database is untouched.
+     */
+    private suspend fun pauseUntilReauthorized(prefs: PreferencesRepository, accountKey: String) {
+        prefs.update {
+            it.copy(
+                cloudAccountV1 = it.cloudAccountV1.copy(
+                    driveAuthorized = false,
+                    lastCloudStatus = CloudBackupSyncStatus.DRIVE_NOT_CONNECTED.name,
+                    lastCloudStatusMessage = applicationContext.getString(
+                        R.string.cloud_msg_authorization_expired_reconnect
+                    )
+                )
+            )
+        }
+        CloudBackupScheduler.cancelAllForAccount(applicationContext, accountKey)
+    }
+
     companion object {
         const val KEY_ACCOUNT_KEY = "account_key"
         const val KEY_FORCE = "force_backup"
         private const val MAX_RETRY_ATTEMPTS = 5
+        private const val TAG = "CloudBackupWorker"
+
+        /**
+         * True when the throwable chain says the phone ran out of space. Checked by message
+         * because Android surfaces ENOSPC as a bare IOException from the storage layer.
+         */
+        private fun isStorageFull(t: Throwable): Boolean {
+            var cur: Throwable? = t
+            var depth = 0
+            while (cur != null && depth < 8) {
+                if (cur is java.io.IOException) {
+                    val m = cur.message?.lowercase().orEmpty()
+                    if (m.contains("enospc") || m.contains("no space left") || m.contains("disk full")) {
+                        return true
+                    }
+                }
+                cur = cur.cause
+                depth++
+            }
+            return false
+        }
     }
 }

@@ -16,6 +16,8 @@ import java.time.temporal.TemporalAdjusters
 import kotlin.math.roundToInt
 
 enum class VsPastYouPeriod(val label: String) {
+    /** Today against yesterday — the smallest honest comparison the owner asked for. */
+    YESTERDAY("Yesterday"),
     ROLLING_7_DAYS("Last 7d"),
     ROLLING_30_DAYS("Last 30d"),
     WEEK_OVER_WEEK("This Week"),
@@ -114,10 +116,19 @@ object VsPastYouEngine {
 
         val curScheduledDays = countDaysWithScheduledWork(allHabits, allLogs, curStart, curEnd, today)
         val prevScheduledDays = countDaysWithScheduledWork(allHabits, allLogs, prevStart, prevEnd, today)
-        val hasSufficient = curScheduledDays >= 2 && prevScheduledDays >= MIN_BASELINE_SCHEDULED_DAYS
+        // A single-day comparison cannot ask for three scheduled baseline days, so the day period has
+        // its own floor: one scheduled day on each side is enough to say something true about yesterday.
+        val isSingleDay = period == VsPastYouPeriod.YESTERDAY
+        val requiredCurrentDays = if (isSingleDay) 1 else 2
+        val requiredBaselineDays = if (isSingleDay) 1 else MIN_BASELINE_SCHEDULED_DAYS
+        val hasSufficient = curScheduledDays >= requiredCurrentDays && prevScheduledDays >= requiredBaselineDays
 
         val insufficientMsg = if (!hasSufficient) {
-            "Need at least $MIN_BASELINE_SCHEDULED_DAYS scheduled days in the previous window to compare fairly."
+            if (isSingleDay) {
+                "Yesterday had nothing scheduled, so there is nothing to compare today against."
+            } else {
+                "Need at least $MIN_BASELINE_SCHEDULED_DAYS scheduled days in the previous window to compare fairly."
+            }
         } else null
 
         val metrics = listOf(
@@ -204,6 +215,12 @@ object VsPastYouEngine {
         today: LocalDate
     ): Windows {
         return when (period) {
+            VsPastYouPeriod.YESTERDAY -> Windows(
+                curStart = today,
+                curEnd = today,
+                prevStart = today.minusDays(1),
+                prevEnd = today.minusDays(1)
+            )
             VsPastYouPeriod.ROLLING_7_DAYS -> Windows(
                 curStart = today.minusDays(6),
                 curEnd = today,

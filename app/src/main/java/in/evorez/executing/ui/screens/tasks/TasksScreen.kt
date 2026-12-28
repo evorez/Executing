@@ -700,14 +700,8 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
                 contentPadding = PaddingValues(start = 16.dp, end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (selectedDate != today) {
-                    item {
-                        ExecutingPillChip("Today", false, {
-                            haptics.calendarSelect()
-                            selectedDateIso = today.toString()
-                        })
-                    }
-                }
+                // The calendar header above already carries a Today control (a11y_jump_to_today), so a
+                // second one in this row was the duplicate the owner circled in the recording.
                 item { ExecutingPillChip("Routines", false, onOpenRoutines) }
                 item { ExecutingPillChip("Journal", false, onOpenJournal) }
                 item { ExecutingPillChip("Templates", false, { showTemplatesSheet = true }) }

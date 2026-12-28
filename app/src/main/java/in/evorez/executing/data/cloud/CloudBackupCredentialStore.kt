@@ -1,6 +1,7 @@
 package `in`.evorez.executing.data.cloud
 
 import android.content.Context
+import android.util.Log
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import `in`.evorez.executing.data.backup.BackupManager
@@ -86,7 +87,11 @@ object CloudBackupCredentialStore {
         val file = credentialFile(context, accountKey)
         if (!file.exists()) return null
         val engine = cryptoEngine ?: return null
-        val raw = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: return null
+        val raw = runCatching { file.readText(Charsets.UTF_8) }.getOrNull() ?: run {
+            Log.w("CloudBackupCredentialStore", "stored password unreadable for this account - " +
+                "the next backup will ask for it again")
+            return null
+        }
         return when (val dec = engine.decrypt(raw, contextFor(accountKey))) {
             is DecryptResult.Plaintext -> dec.value.toCharArray()
             is DecryptResult.Failed -> null

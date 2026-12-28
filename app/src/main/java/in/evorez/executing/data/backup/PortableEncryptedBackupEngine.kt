@@ -49,6 +49,14 @@ object PasswordStrengthAdvisor {
     const val MIN_PASSWORD_LENGTH = 8
     const val RECOMMENDED_PASSWORD_LENGTH = 12
 
+    /**
+     * The one rule that decides whether a backup may be created (owner decision, 2026-12-24):
+     * any non-empty password is accepted — `12345` and `abcd` included. Strength is advice, and the
+     * warning the user sees must never turn into a block. Both password dialogs ask this function
+     * instead of testing `isNotEmpty()` themselves, so the rule lives in one place and is testable.
+     */
+    fun acceptsForBackup(passwordChars: CharArray): Boolean = passwordChars.isNotEmpty()
+
     fun evaluate(passwordChars: CharArray): PasswordStrengthAssessment {
         val len = passwordChars.size
         if (len == 0) {
@@ -176,12 +184,14 @@ object PortableEncryptedBackupEngine {
         if (!trimmed.startsWith("{")) return false
         val headerHint = trimmed.take(4096)
         if (headerHint.contains("\"$FORMAT_ID\"")) {
+            // swallow-ok: sniffing helper: an unparseable header falls through to the explicit 'not an encrypted backup' answer
             val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
             if (obj != null) {
                 return obj["format"]?.jsonPrimitive?.contentOrNull == FORMAT_ID
             }
             return true
         }
+        // swallow-ok: a header that will not parse is answered with a plain `false` to the caller
         val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull() ?: return false
         return obj["format"]?.jsonPrimitive?.contentOrNull == FORMAT_ID
     }
@@ -284,6 +294,7 @@ object PortableEncryptedBackupEngine {
             return Result.failure(IllegalArgumentException("Enter your backup password to decrypt this file."))
         }
 
+        // swallow-ok: the null branch returns Result.failure('Invalid backup file format.') to the caller
         val rootObj = runCatching { json.parseToJsonElement(rawEnvelopeText) as? JsonObject }.getOrNull()
             ?: return Result.failure(IllegalArgumentException("Invalid backup file format."))
 
@@ -292,6 +303,7 @@ object PortableEncryptedBackupEngine {
         }
 
         // Strict pre-KDF validation of header metadata to reject unsupported or DoS parameters early.
+        // swallow-ok: the null branch returns Result.failure with an explicit 'header is malformed'
         val envelope = runCatching {
             json.decodeFromJsonElement(PortableEncryptedBackupEnvelope.serializer(), rootObj)
         }.getOrNull() ?: return Result.failure(
@@ -318,8 +330,11 @@ object PortableEncryptedBackupEngine {
         }
 
         val decoder = Base64.getDecoder()
+        // swallow-ok: a bad salt/iv/ciphertext is collected and rejected below with a clear message before any decryption
         val salt = runCatching { decoder.decode(envelope.kdfSaltBase64) }.getOrNull()
+        // swallow-ok: same rejection path as the salt check
         val iv = runCatching { decoder.decode(envelope.ivBase64) }.getOrNull()
+        // swallow-ok: same rejection path as the salt check
         val ciphertext = runCatching { decoder.decode(envelope.ciphertextBase64) }.getOrNull()
         if (salt == null || iv == null || ciphertext == null ||
             salt.size !in MIN_SALT_BYTES..MAX_SALT_BYTES ||

@@ -85,8 +85,24 @@ object GoogleAuthConfig {
 
     fun activePackageId(): String = BuildConfig.APPLICATION_ID
 
-    fun webClientId(context: Context): String =
-        runCatching { context.getString(R.string.executing_google_web_client_id).trim() }.getOrDefault("")
+    /**
+     * The Web Client ID this build should use.
+     *
+     * A variant can carry its own id through `buildConfigField GOOGLE_WEB_CLIENT_ID`
+     * (`-PexecutingWebClientIdDev=...` for debug/qa); when that is blank the packaged
+     * `executing_google_web_client_id` string wins, which is what every build did before the
+     * property existed. Kept as a pure function so the precedence is testable without a Context.
+     */
+    fun resolveWebClientId(buildValue: String?, packagedValue: String?): String {
+        val fromBuild = buildValue?.trim().orEmpty()
+        if (fromBuild.isNotEmpty()) return fromBuild
+        return packagedValue?.trim().orEmpty()
+    }
+
+    fun webClientId(context: Context): String = resolveWebClientId(
+        BuildConfig.GOOGLE_WEB_CLIENT_ID,
+        runCatching { context.getString(R.string.executing_google_web_client_id) }.getOrNull()
+    )
 
     fun isConfigured(context: Context): Boolean = isValidWebClientId(webClientId(context))
 

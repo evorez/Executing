@@ -160,7 +160,9 @@ data class InboxConversionUndoSnapshot(
 
 data class TimetableImportOutcome(
     val batchId: Long,
-    val entryIds: List<Long>
+    val entryIds: List<Long>,
+    /** Same-weekday overlaps found after the save. Reported, never silently "fixed". */
+    val conflicts: List<`in`.evorez.executing.domain.engine.TimetableConflict> = emptyList()
 )
 
 class ExecutingRepository(
@@ -2595,7 +2597,12 @@ class ExecutingRepository(
                     timetableDao.insertEntry(scoped)
                 }
             }
-            TimetableImportOutcome(batchId = batchId, entryIds = entryIds)
+            val stored = timetableDao.getEntriesForBatch(batchId)
+            TimetableImportOutcome(
+                batchId = batchId,
+                entryIds = entryIds,
+                conflicts = `in`.evorez.executing.domain.engine.TimetableConflictDetector.detect(stored)
+            )
         }
     }
 
@@ -2644,7 +2651,12 @@ class ExecutingRepository(
                     timetableDao.insertEntry(scoped)
                 }
             }
-            TimetableImportOutcome(batchId = batchId, entryIds = entryIds)
+            val stored = timetableDao.getEntriesForBatch(batchId)
+            TimetableImportOutcome(
+                batchId = batchId,
+                entryIds = entryIds,
+                conflicts = `in`.evorez.executing.domain.engine.TimetableConflictDetector.detect(stored)
+            )
         }
     }
 

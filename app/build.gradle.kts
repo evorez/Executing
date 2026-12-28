@@ -60,8 +60,16 @@ android {
         }
     }
 
+    // Separate OAuth clients per variant. The packaged string in res/values stays the stable
+    // client; a dev or qa build can point at its own Web Client ID through a Gradle property
+    // (-PexecutingWebClientIdDev=...) without ever editing the release one. Blank means "use the
+    // packaged string", so a build with no properties behaves exactly as it did before.
+    val stableWebClientId = providers.gradleProperty("executingWebClientId").orElse("").get()
+    val devWebClientId = providers.gradleProperty("executingWebClientIdDev").orElse("").get()
+
     buildTypes {
         release {
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$stableWebClientId\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -74,6 +82,7 @@ android {
         }
         create("qaRelease") {
             initWith(getByName("release"))
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$devWebClientId\"")
             applicationIdSuffix = ".qa"
             versionNameSuffix = "-qa"
             matchingFallbacks += listOf("release")
@@ -87,6 +96,7 @@ android {
             }
         }
         debug {
+            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$devWebClientId\"")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             if (debugStorePath != null) {
@@ -128,6 +138,43 @@ android {
                 }
             }
         }
+    }
+
+    // Room exports schemas to app/schemas (see the ksp block). Instrumentation tests can only
+    // read them if that directory is an androidTest asset source, which it was not — that is why
+    // MigrationTestHelper could never work even after a successful build. Added 2026-12-24.
+    sourceSets {
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
+    }
+
+    lint {
+        // CI already runs :app:lintRelease and parses the XML report itself, so lint must not
+        // abort the build; the findings are the signal, not the exit code.
+        abortOnError = false
+        warningsAsErrors = false
+        checkDependencies = true
+        htmlReport = true
+        xmlReport = true
+        // Deliberately switched on — these catch real defects rather than style drift.
+        enable += setOf(
+            "UnusedResources",
+            "ObsoleteSdkInt",
+            "KtxExtensionAvailable",
+            "ExportedReceiver",
+            "ExportedService",
+            "MissingPermission",
+            "Recycle",
+            "CommitPrefEdits"
+        )
+        // Off on purpose: 781 strings are still untranslated (roadmap "Since V4"), and dependency
+        // version prompts are noise inside a release gate.
+        disable += setOf(
+            "MissingTranslation",
+            "ExtraTranslation",
+            "GradleDependency",
+            "AndroidGradlePluginVersion",
+            "NewerVersionAvailable"
+        )
     }
 }
 

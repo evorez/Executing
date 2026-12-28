@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.CheckCircle
@@ -52,14 +51,14 @@ import `in`.evorez.executing.ui.theme.ExecutingTheme
 enum class VisualPermissionKind {
     NOTIFICATIONS,
     USAGE_ACCESS,
-    ACCESSIBILITY_GUARD,
+    SHIELD_OVERLAY,
     MICROPHONE,
     BACKUP_DIRECTORY
 }
 
 /**
  * Visual-first contextual permission primer shown strictly when a user initiates an action
- * requiring a system permission. Includes full Google Play prominent disclosure for Accessibility.
+ * requiring a system permission. The Focus Shield uses the overlay grant, never Accessibility.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,19 +101,20 @@ fun VisualPermissionPrimerSheet(
             confirmLabel = "Open Usage Access",
             declineLabel = "Skip"
         )
-        VisualPermissionKind.ACCESSIBILITY_GUARD -> PrimerSpec(
-            icon = Icons.Outlined.AccessibilityNew,
-            title = "Accessibility Guard Disclosure",
-            subtitle = "Voluntary focus intervention that pauses distracting apps when you turn on blocking.",
-            previewCaption = "Prominent Disclosure · Explicit Consent",
-            previewTitle = "Mindful Pause Overlay",
-            previewBody = "Shows a pause screen only when you open an app you added to your blocklist.",
+        VisualPermissionKind.SHIELD_OVERLAY -> PrimerSpec(
+            icon = Icons.Outlined.Shield,
+            title = "Display over other apps",
+            subtitle = "Lets the Focus Shield cover a distracting app you blocked, instead of reading your screen.",
+            previewCaption = "Overlay permission · no Accessibility grant",
+            previewTitle = "Shield Overlay",
+            previewBody = "A full-screen cover appears only for apps on your blocklist while a Focus session runs.",
             bullets = listOf(
-                "Reads only the active foreground app package name (and optional Reels/Shorts container ID if enabled)",
-                "NEVER reads messages, passwords, typed keystrokes, or personal screen content",
-                "100% offline — zero data collected or transmitted; turn off anytime in Android Settings"
+                "Android tells us which app is in front via Usage Access — the same signal the screen-time screen uses",
+                "The overlay draws a cover and a way back; it never reads, types into, or closes another app",
+                "Accessibility permission is NOT requested anywhere in this app — banking apps keep working",
+                "100% offline — zero data collected or transmitted; revoke anytime in Android Settings"
             ),
-            confirmLabel = "Continue to Accessibility Settings",
+            confirmLabel = "Open Display-over-apps settings",
             declineLabel = "Use Reminder Mode Instead"
         )
         VisualPermissionKind.MICROPHONE -> PrimerSpec(

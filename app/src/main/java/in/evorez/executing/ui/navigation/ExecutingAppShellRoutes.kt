@@ -1432,7 +1432,11 @@ private fun NavGraphBuilder.registerSettingsRoutes(s: ExecutingShellNavScope) {
                 },
                 settings = s.settingsState.value,
                 onUpdateSettings = { viewModel.updateSettings(it) },
-                onOpenAccountCloudBackup = { s.navController.navigate(Routes.ACCOUNT_CLOUD_BACKUP) }
+                onOpenAccountCloudBackup = { s.navController.navigate(Routes.ACCOUNT_CLOUD_BACKUP) },
+                // Re-schedules the Drive worker through the controller, never by poking prefs directly.
+                onSetAutoBackup = { enabled ->
+                    viewModel.cloudController.updateCloudBackupPreferences(autoEnabled = enabled)
+                }
             )
         }
     }

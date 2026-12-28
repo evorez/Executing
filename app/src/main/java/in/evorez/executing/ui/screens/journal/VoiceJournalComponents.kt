@@ -288,7 +288,7 @@ fun VoiceJournalEditorSection(
                     shape = CircleShape,
                     color = if (recState.phase == VoiceRecorderPhase.RECORDING) colors.danger else colors.accentSoft,
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .clickable {
                             when (recState.phase) {
@@ -309,12 +309,12 @@ fun VoiceJournalEditorSection(
                                 Icons.Outlined.Mic
                             },
                             contentDescription = if (recState.phase == VoiceRecorderPhase.RECORDING) {
-                                "Stop voice recording"
+                                stringResource(R.string.a11y_stop_voice_recording)
                             } else {
-                                "Record voice note"
+                                stringResource(R.string.a11y_record_voice_note)
                             },
                             tint = if (recState.phase == VoiceRecorderPhase.RECORDING) colors.onAccent else colors.accent,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }

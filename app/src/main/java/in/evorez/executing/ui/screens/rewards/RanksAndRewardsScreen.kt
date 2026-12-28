@@ -100,6 +100,7 @@ import `in`.evorez.executing.domain.engine.EarnedProgramBadge
 import `in`.evorez.executing.domain.engine.ProgramCompletionBadges
 import `in`.evorez.executing.domain.engine.EntitlementState
 import `in`.evorez.executing.domain.engine.ExecutionStreakSummary
+import `in`.evorez.executing.domain.engine.StreakLeaderboardEngine
 import `in`.evorez.executing.domain.engine.ResolvedRewardItem
 import `in`.evorez.executing.domain.engine.RewardRegistry
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
@@ -322,6 +323,24 @@ fun RanksAndRewardsScreen(
                         haptics.buttonPress()
                         activeTab = tab
                     }
+                )
+            }
+
+            // Real streak leaderboard: same engine the tests pin, fed by this device's own record.
+            item(key = "streak_leaderboard_card") {
+                val selfLabel = stringResource(R.string.ui_leaderboard_you)
+                val playerName = appSettings.userName.ifBlank { selfLabel }
+                val selfEntry = remember(executionStreak, playerName) {
+                    StreakLeaderboardEngine.selfEntry(
+                        participantId = playerName.trim().lowercase(),
+                        displayName = playerName,
+                        streak = executionStreak,
+                        periodScore = executionStreak.currentUninterruptedStreak
+                    )
+                }
+                StreakLeaderboardCard(
+                    entrants = listOf(selfEntry),
+                    today = today
                 )
             }
 

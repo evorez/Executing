@@ -145,7 +145,7 @@ object AccountWorkspace {
         return if (key.isBlank()) LOCKED_FOLDER_NAME else token(key)
     }
 
-    /** Absolute path of a workspace database file (callers use this for copy / inspect operations). */
+    /** Absolute path of a workspace database file (callers use this for copy or read operations). */
     fun databaseFile(context: Context, name: String) = context.getDatabasePath(name)
 
     /** Whether the pre-account workspace file exists and holds any content. */

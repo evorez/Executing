@@ -42,9 +42,9 @@ class FocusProtectionInstrumentedTest {
         val sampleCaps = FocusCapabilitySnapshot(
             hasUsageStatsPermission = false,
             hasOverlayPermission = false,
-            isAccessibilityServiceEnabled = false,
+            isShieldOverlayGranted = false,
             hasNotificationPermission = true,
-            supportsAccessibility = true,
+            supportsShieldOverlay = true,
             supportsUsageStats = true,
             supportsQuickSettingsTile = true,
             appBlockerStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,

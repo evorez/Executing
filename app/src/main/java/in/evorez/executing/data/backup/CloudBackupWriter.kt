@@ -128,8 +128,17 @@ class AndroidBackupDocumentStorage(
     }
 
     override fun openWriteStream(docUri: Uri, mode: String): OutputStream? {
-        return runCatching { resolver.openOutputStream(docUri, mode) }.getOrNull()
-            ?: resolver.openOutputStream(docUri)
+        val primary = try {
+            resolver.openOutputStream(docUri, mode)
+        } catch (err: Exception) {
+            BackupDiagnostics.record(
+                BackupDiagnostics.CODE_STREAM_OPEN_FALLBACK,
+                "openOutputStream($mode) failed for $docUri (${err.message ?: err::class.java.simpleName}); retrying in default mode"
+            )
+            null
+        }
+        // The fallback is allowed to throw: the caller must see a real failure rather than a null.
+        return primary ?: resolver.openOutputStream(docUri)
     }
 
     private fun readStreamBounded(input: InputStream, maxBytes: Long): ByteArray? {
@@ -160,7 +169,13 @@ object CloudBackupWriter {
     const val VERSIONED_PREFIX = "executing_backup_"
     const val ENCRYPTED_EXTENSION = ".execbak"
     const val JSON_EXTENSION = ".json"
-    const val MAX_VERSIONED_BACKUPS = 5
+    /**
+     * Owner spec (roadmap, 1.2 "Latest three snapshots"): three app-managed versioned backups, plus
+     * whatever the user made by hand (not app-managed, never pruned). The code used to keep five
+     * while the roadmap promised three — the rows were verified in 2026-12-24's pass and the smaller
+     * number won, because a promise is the smaller number when the code and the document disagree.
+     */
+    const val MAX_VERSIONED_BACKUPS = 3
     private val VERSION_TIMESTAMP_FMT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss")
         .withZone(ZoneOffset.UTC)
 
@@ -248,23 +263,49 @@ object CloudBackupWriter {
         }
     }
 
+    /** A versioned backup, reduced to the three facts the retention rule needs. Pure on purpose. */
+    data class VersionedBackupRef(
+        val uriString: String,
+        val displayName: String,
+        val lastModifiedMillis: Long
+    )
+
+    /**
+     * Which files the retention rule wants gone. Newest first, ties broken by name so the result is
+     * deterministic; the file that was just written is never in the list even if it is somehow the
+     * oldest (a clock that jumped backwards must not delete the backup we just verified).
+     */
+    fun selectVersionedBackupsToDelete(
+        entries: List<VersionedBackupRef>,
+        keepUriString: String?,
+        max: Int = MAX_VERSIONED_BACKUPS
+    ): List<String> {
+        val versioned = entries
+            .filter { isAppManagedVersionedBackupName(it.displayName) }
+            .sortedWith(
+                compareByDescending<VersionedBackupRef> { it.lastModifiedMillis }
+                    .thenByDescending { it.displayName }
+            )
+        if (versioned.size <= max) return emptyList()
+        return versioned.drop(max)
+            .map { it.uriString }
+            .filter { it != keepUriString }
+    }
+
     private fun pruneOldVersionedBackups(
         storage: BackupDocumentStorage,
         treeUri: Uri,
         keepUri: Uri
     ) {
-        val versioned = storage.listChildDocuments(treeUri)
-            .filter { isAppManagedVersionedBackupName(it.displayName) }
-            .sortedWith(
-                compareByDescending<LinkedBackupDocument> { it.lastModifiedMillis }
-                    .thenByDescending { it.displayName }
+        val refs = storage.listChildDocuments(treeUri).map { doc ->
+            VersionedBackupRef(
+                uriString = doc.uri.toString(),
+                displayName = doc.displayName,
+                lastModifiedMillis = doc.lastModifiedMillis
             )
-
-        if (versioned.size <= MAX_VERSIONED_BACKUPS) return
-        versioned.drop(MAX_VERSIONED_BACKUPS).forEach { candidate ->
-            if (candidate.uri != keepUri) {
-                storage.deleteDocument(candidate.uri)
-            }
+        }
+        selectVersionedBackupsToDelete(refs, keepUri.toString()).forEach { uriString ->
+            storage.deleteDocument(Uri.parse(uriString))
         }
     }
 

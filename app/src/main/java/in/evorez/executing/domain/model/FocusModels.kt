@@ -21,28 +21,11 @@ enum class FocusBlockerMode(
     )
 }
 
-@Serializable
-enum class FocusAmbientSound(
-    val label: String,
-    val subtitle: String,
-    val provisionalProTag: Boolean = false
-) {
-    NONE("Silent", "Pure quiet focus"),
-    RAIN("Rain", "Soft steady rainfall"),
-    WHITE_NOISE("White Noise", "Crisp broadband masking"),
-    BROWN_NOISE("Brown Noise", "Warm deep low-frequency hum"),
-    LOFI_PULSE("Lo-Fi Pulse", "Gentle warm ambient chord drift", provisionalProTag = true),
-    FOREST_WIND("Forest Wind", "Filtered breeze & soft rustle", provisionalProTag = true),
-    SOFT_FIRE("Fireplace", "Warm crackling ember texture", provisionalProTag = true),
-    LIBRARY_AIR("Library Air", "Subtle quiet study room tone")
-}
-
 enum class FocusCapabilityStatus(val label: String) {
     ACTIVE("Active"),
     REQUIRES_PERMISSION("Needs Permission"),
     EXPERIMENTAL("Experimental"),
-    UNSUPPORTED("Unsupported"),
-    POLICY_BOUNDED("Offline Policy Boundary")
+    UNSUPPORTED("Unsupported")
 }
 
 enum class FocusProtectionReadiness(val label: String) {
@@ -197,8 +180,6 @@ data class FocusProfile(
     val intentionalOpeningPackages: List<String> = emptyList(),
     val allowedPackages: List<String> = emptyList(),
     val shortFormGuardEnabled: Boolean = false,
-    val ambientSound: FocusAmbientSound = FocusAmbientSound.NONE,
-    val ambientVolume: Float = 0.45f,
     val isBuiltIn: Boolean = false,
     val provisionalProTag: Boolean = false
 )
@@ -236,15 +217,14 @@ data class FocusInstalledAppInfo(
 data class FocusCapabilitySnapshot(
     val hasUsageStatsPermission: Boolean = false,
     val hasOverlayPermission: Boolean = false,
-    val isAccessibilityServiceEnabled: Boolean = false,
+    val isShieldOverlayGranted: Boolean = false,
     val hasNotificationPermission: Boolean = false,
-    val supportsAccessibility: Boolean = true,
+    val supportsShieldOverlay: Boolean = true,
     val supportsUsageStats: Boolean = true,
     val supportsQuickSettingsTile: Boolean = true,
     val appBlockerStatus: FocusCapabilityStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
     val intentionalOpeningStatus: FocusCapabilityStatus = FocusCapabilityStatus.REQUIRES_PERMISSION,
     val shortFormFeedStatus: FocusCapabilityStatus = FocusCapabilityStatus.EXPERIMENTAL,
-    val websiteProtectionStatus: FocusCapabilityStatus = FocusCapabilityStatus.POLICY_BOUNDED,
     val protectionReadiness: FocusProtectionReadiness = FocusProtectionReadiness.PERMISSION_REQUIRED,
     val protectionReadinessReason: String = "",
     val canDisplayCompliantReminderNotification: Boolean = false

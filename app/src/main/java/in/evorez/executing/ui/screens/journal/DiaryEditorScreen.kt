@@ -131,6 +131,7 @@ import `in`.evorez.executing.data.db.DiaryAttachmentEntity
 import `in`.evorez.executing.data.db.DiaryBookmarkEntity
 import `in`.evorez.executing.data.db.DiaryDecorationEntity
 import `in`.evorez.executing.data.db.DiaryDraftEntity
+import `in`.evorez.executing.domain.engine.DiaryTextMetrics
 import `in`.evorez.executing.data.db.DiaryEntryMetaEntity
 import `in`.evorez.executing.data.db.DiaryNotebookEntity
 import `in`.evorez.executing.data.db.DiarySketchEntity
@@ -165,7 +166,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
-import kotlin.math.ceil
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -498,9 +498,14 @@ fun DiaryEditorScreen(
         }
     }
 
-    // Debounced Autosave to durable Draft + DB
+    // Debounced Autosave to durable Draft + DB.
+    //
+    // The wait comes first, on purpose: this effect restarts on every keystroke, so writing the draft
+    // before the delay meant one Room write per character — a stutter you can feel, and draft rows
+    // churning while the user is still typing. Now nothing touches disk until typing pauses.
     LaunchedEffect(editRevision, editorSessionKey) {
         if (!hasDirtyChanges) return@LaunchedEffect
+        delay(400)
         onSaveDraft(
             DiaryDraftEntity(
                 draftKey = draftKey,
@@ -517,7 +522,7 @@ fun DiaryEditorScreen(
                 cursorOffset = bodyField.selection.start
             )
         )
-        delay(750)
+        delay(450)
         persistCurrentEntry()
     }
 
@@ -587,11 +592,10 @@ fun DiaryEditorScreen(
         onResult = handleAddPhotoUri
     )
 
-    // Words & Reading stats
-    val wordsCount = remember(bodyField.text) {
-        bodyField.text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
-    }
-    val readMinutes = remember(wordsCount) { ceil(wordsCount / 180.0).toInt().coerceAtLeast(1) }
+    // Words & Reading stats — one pass over the text per change instead of a regex split that
+    // allocated a list of every word on every keystroke (the stutter the owner reported).
+    val wordsCount = remember(bodyField.text) { DiaryTextMetrics.countWords(bodyField.text) }
+    val readMinutes = remember(wordsCount) { DiaryTextMetrics.readMinutes(wordsCount) }
 
     val paperTextColor = Color(appearance.inkColorHex).copy(alpha = appearance.penOpacity)
     val isDarkPaper = appearance.effectiveIsDarkPaper()
@@ -676,8 +680,17 @@ fun DiaryEditorScreen(
                                     contentDescription = stringResource(R.string.a11y_toggle_markdown_preview)
                                 )
                             }
-                            TextButton(onClick = { showAaStudio = true }) {
-                                Text(stringResource(R.string.ui_aa), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            // Compact type chip: 40dp visual footprint, Material3 keeps the 48dp touch target.
+                            IconButton(
+                                onClick = { showAaStudio = true },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.ui_aa),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
                             }
                             IconButton(onClick = { isDistractionFree = true }) {
                                 Icon(Icons.Rounded.Fullscreen, contentDescription = stringResource(R.string.a11y_distraction_free_mode))
@@ -796,7 +809,11 @@ fun DiaryEditorScreen(
                                                     DiaryTextAlignment.START -> TextAlign.Start
                                                 }
                                             ),
-                                            onTextLayout = { pageTextLayout = it }
+                                            onTextLayout = { result ->
+                                                if (pageTextLayout?.layoutInput?.text != result.layoutInput.text) {
+                                                    pageTextLayout = result
+                                                }
+                                            }
                                         )
                                     }
                                     if (appearance.showPageNumbers) {
@@ -1163,7 +1180,14 @@ fun DiaryEditorScreen(
                                                     DiaryTextAlignment.START -> TextAlign.Start
                                                 }
                                             ),
-                                            onTextLayout = { result -> textLayoutResult = result },
+                                            // Writing state on every layout pass restarts composition and
+                                            // shows up as the caret blinking/flickering while typing. Only
+                                            // a genuinely new text layout is worth a state write.
+                                            onTextLayout = { result ->
+                                                if (textLayoutResult?.layoutInput?.text != result.layoutInput.text) {
+                                                    textLayoutResult = result
+                                                }
+                                            },
                                             decorationBox = { inner ->
                                                 if (bodyField.text.isEmpty()) {
                                                     Text(

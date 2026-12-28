@@ -24,7 +24,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
-import androidx.compose.material.icons.outlined.AccessibilityNew
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Coffee
@@ -70,7 +69,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import `in`.evorez.executing.ui.theme.ExecutingIOS
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.engine.formatTime12Hour
-import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusBlockerMode
 import `in`.evorez.executing.domain.model.FocusCapabilityStatus
 import `in`.evorez.executing.domain.model.FocusCompletionSummary
@@ -112,7 +110,7 @@ fun FocusOnboardingSheet(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val caps = remember(refreshTick, settings.focusShortFormGuardEnabled, settings.focusProtectionEnabled, settings.focusAccessibilityGuardEnabled) {
+    val caps = remember(refreshTick, settings.focusShortFormGuardEnabled, settings.focusProtectionEnabled, settings.focusShieldOverlayEnabled) {
         FocusCapabilities.snapshot(context, settings.focusShortFormGuardEnabled, settings)
     }
     var pendingPrimerKind by remember { mutableStateOf<VisualPermissionKind?>(null) }
@@ -162,26 +160,22 @@ fun FocusOnboardingSheet(
             )
 
             PermissionOnboardingCard(
-                icon = Icons.Outlined.AccessibilityNew,
-                title = "Optional Accessibility Guard",
-                description = if (caps.supportsAccessibility) {
-                    "Enables instant blocking & experimental short-form feed guard. Zero keystroke or message logging."
+                icon = Icons.Outlined.Shield,
+                title = "Display over other apps",
+                description = if (caps.isShieldOverlayGranted) {
+                    "Shield is active: opening a blocked app covers it with a way back to Focus."
                 } else {
-                    "Accessibility protection is unavailable on this device configuration."
+                    "Lets the Shield cover a blocked app. No Accessibility permission, no screen reading."
                 },
-                granted = caps.isAccessibilityServiceEnabled,
-                actionLabel = when {
-                    !caps.supportsAccessibility -> "Unsupported"
-                    caps.isAccessibilityServiceEnabled -> "Active"
-                    else -> "Configure"
-                },
-                enabled = caps.supportsAccessibility,
+                granted = caps.isShieldOverlayGranted,
+                actionLabel = if (caps.isShieldOverlayGranted) "Active" else "Configure",
+                enabled = true,
                 onAction = {
-                    if (caps.isAccessibilityServiceEnabled) {
-                        FocusCapabilities.openAccessibilitySettings(context)
+                    if (caps.isShieldOverlayGranted) {
+                        FocusCapabilities.openShieldOverlaySettings(context)
                         refreshTick++
                     } else {
-                        pendingPrimerKind = VisualPermissionKind.ACCESSIBILITY_GUARD
+                        pendingPrimerKind = VisualPermissionKind.SHIELD_OVERLAY
                     }
                 }
             )
@@ -258,7 +252,7 @@ fun FocusOnboardingSheet(
                 pendingPrimerKind = null
                 when (kind) {
                     VisualPermissionKind.USAGE_ACCESS -> FocusCapabilities.openUsageAccessSettings(context)
-                    VisualPermissionKind.ACCESSIBILITY_GUARD -> FocusCapabilities.openAccessibilitySettings(context)
+                    VisualPermissionKind.SHIELD_OVERLAY -> FocusCapabilities.openShieldOverlaySettings(context)
                     VisualPermissionKind.NOTIFICATIONS -> {
                         runCatching {
                             val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -695,7 +689,6 @@ private fun CapabilityRowCard(
         FocusCapabilityStatus.ACTIVE -> colors.success
         FocusCapabilityStatus.REQUIRES_PERMISSION -> colors.warning
         FocusCapabilityStatus.EXPERIMENTAL -> colors.accent
-        FocusCapabilityStatus.POLICY_BOUNDED -> colors.textSecondary
         FocusCapabilityStatus.UNSUPPORTED -> colors.danger
     }
     ExecutingCard {

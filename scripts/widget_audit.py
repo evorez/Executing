@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Count the launcher widgets that actually exist, from source, and write the table down.
+
+The roadmap says "29 existing types"; the manifest says 11 providers; the universal
+widget system says 31 kinds. All three are true statements about different things, which
+is why the row kept being argued about instead of closed. This script derives every
+number from the tree and prints the mapping, so the row can quote a script instead of a
+memory.
+
+    python3 scripts/widget_audit.py            # print the table
+    python3 scripts/widget_audit.py --write    # also write docs/widget-audit.md
+
+Nothing here guesses: a provider with no layout, a kind with no spec, or a spec that
+declares a size its kind cannot render is reported as a defect, not smoothed over.
+"""
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+RES = ROOT / "app" / "src" / "main" / "res"
+WIDGET_PKG = ROOT / "app" / "src" / "main" / "java" / "in" / "evorez" / "executing" / "widget"
+MODELS = ROOT / "app" / "src" / "main" / "java" / "in" / "evorez" / "executing" / "ui" / "components" / "widgets" / "UniversalWidgetModels.kt"
+SPECS = ROOT / "app" / "src" / "main" / "java" / "in" / "evorez" / "executing" / "widget" / "LauncherWidgetModels.kt"
+OUT = ROOT / "docs" / "widget-audit.md"
+
+
+def providers() -> list[tuple[str, str]]:
+    """(receiver class, matching res/xml info file) for every AppWidgetProvider receiver."""
+    text = MANIFEST.read_text(encoding="utf-8")
+    found: list[tuple[str, str]] = []
+    for block in re.findall(r"<receiver[\s\S]*?</receiver>", text):
+        if "android.appwidget.action.APPWIDGET_UPDATE" not in block:
+            continue
+        name = re.search(r'android:name="([^"]+)"', block)
+        info = re.search(r'android:resource="@xml/([^"]+)"', block)
+        if not name:
+            continue
+        found.append((name.group(1).split(".")[-1], f"@xml/{info.group(1)}" if info else ""))
+    return found
+
+
+def kinds() -> list[str]:
+    text = MODELS.read_text(encoding="utf-8")
+    start = text.index("enum class UniversalWidgetKind")
+    end = text.index("\n}", start)
+    body = text[start:end]
+    return re.findall(r"^ {4}([A-Z][A-Z0-9_]+)", body, re.M)
+
+
+def specs() -> int:
+    """One entry per kind in the metadata map, counted where the map actually lives."""
+    text = SPECS.read_text(encoding="utf-8")
+    return len(re.findall(r"UniversalWidgetKind\.[A-Z0-9_]+\s+to\s+LauncherWidgetSpec\(", text))
+
+
+def preview_drawables() -> list[str]:
+    return sorted(p.name for p in (RES / "drawable").iterdir() if re.search(r"widget.*preview", p.name))
+
+
+def info_files() -> dict[str, dict[str, str]]:
+    out: dict[str, dict[str, str]] = {}
+    for f in sorted((RES / "xml").glob("widget_*_info.xml")):
+        text = f.read_text(encoding="utf-8")
+        out[f.name] = {
+            "previewImage": (re.search(r'android:previewImage="([^"]+)"', text) or 0) and
+            re.search(r'android:previewImage="([^"]+)"', text).group(1) or "MISSING",
+            "previewLayout": (re.search(r'android:previewLayout="([^"]+)"', text) or 0) and
+            re.search(r'android:previewLayout="([^"]+)"', text).group(1) or "MISSING",
+            "minWidth": (re.search(r'android:minWidth="([^"]+)"', text) or 0) and
+            re.search(r'android:minWidth="([^"]+)"', text).group(1) or "-",
+        }
+    return out
+
+
+def interactive_actions() -> dict[str, int]:
+    """ActionCallback classes in the widget package, with the line their run is wired on."""
+    out: dict[str, int] = {}
+    for f in WIDGET_PKG.glob("*.kt"):
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            m = re.search(r"actionRunCallback<([A-Za-z]+WidgetAction)>", line)
+            if m:
+                out.setdefault(f"{m.group(1)} @ {f.name}", i)
+    return out
+
+
+def build() -> tuple[list[str], list[str]]:
+    provs, k, sp, draw = providers(), kinds(), specs(), preview_drawables()
+    infos = info_files()
+    acts = interactive_actions()
+    problems: list[str] = []
+    if sp != len(k):
+        problems.append(f"{len(k)} kinds but {sp} specs — a kind without a spec cannot be rendered")
+    for cls, info in provs:
+        if not info:
+            problems.append(f"{cls} declares no android.appwidget.provider info")
+        elif f"{info.replace('@xml/', '')}.xml" not in infos:
+            problems.append(f"{cls} points at {info}, which is not in res/xml")
+    for fname, meta in infos.items():
+        if meta["previewLayout"] == "MISSING":
+            problems.append(f"{fname} has no android:previewLayout (launcher shows a flat block)")
+        if meta["previewImage"] == "MISSING":
+            problems.append(f"{fname} has no android:previewImage")
+
+    lines = [
+        "# Widget audit — what exists, derived from source",
+        "",
+        "Generated by `python3 scripts/widget_audit.py --write`. Numbers are counted, never typed.",
+        "",
+        f"- **{len(provs)}** `AppWidgetProvider` receivers in the manifest (what the launcher lists)",
+        f"- **{len(k)}** universal widget kinds (`UniversalWidgetKind`) — the designs the gallery offers",
+        f"- **{sp}** widget specs in `LauncherWidgetMetadata`",
+        f"- **{len(infos)}** `res/xml/widget_*_info.xml` provider configs",
+        f"- **{len(draw)}** launcher preview bitmaps",
+        f"- **{len(acts)}** interactive action callbacks wired into widget layouts",
+        "",
+        "## Providers",
+        "",
+        "| receiver | info xml | previewImage | previewLayout | minWidth |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for cls, info in provs:
+        meta = infos.get(f"{info.replace('@xml/', '')}.xml", {})
+        lines.append(
+            f"| `{cls}` | `{info}` | `{meta.get('previewImage', '-')}` | "
+            f"`{meta.get('previewLayout', '-')}` | {meta.get('minWidth', '-')} |"
+        )
+    lines += ["", "## Universal kinds", "", ", ".join(f"`{x}`" for x in k), ""]
+    lines += ["## Interactive actions", ""]
+    lines += [f"- `{name}` — line {line}" for name, line in sorted(acts.items())]
+    lines += ["", "## Defects", ""]
+    lines += [f"- {p}" for p in problems] or ["- none"]
+    lines.append("")
+    return lines, problems
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--write", action="store_true")
+    args = ap.parse_args()
+    lines, problems = build()
+    print("\n".join(lines))
+    if args.write:
+        OUT.write_text("\n".join(lines), encoding="utf-8")
+        print(f"\nwrote {OUT.relative_to(ROOT)}")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

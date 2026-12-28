@@ -388,7 +388,7 @@ class QuickLogAndOneTapCompletionTest {
     }
 
     @Test
-    fun `dirty state helper detects unsaved draft edits accurately without false positive on date inspect`() {
+    fun `dirty state helper detects unsaved draft edits accurately without false positive on date check`() {
         assertThat(
             QuickLogEngine.isDraftDirty(
                 draftValue = 4.0,

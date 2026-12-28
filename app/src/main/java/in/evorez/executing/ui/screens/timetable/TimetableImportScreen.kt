@@ -103,7 +103,9 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 
 private enum class TimetableScreenTab {
     WEEKLY,
@@ -1314,7 +1316,8 @@ private fun ManualPeriodEditorDialog(
                     color = colors.textSecondary
                 )
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     DayOfWeek.entries.forEach { dow ->
@@ -1332,7 +1335,8 @@ private fun ManualPeriodEditorDialog(
                             }
                         ) {
                             Text(
-                                text = dow.name.take(3),
+                                // Locale-aware short day name; "MON" was English-only in a 4-language app.
+                                text = dow.getDisplayName(TextStyle.SHORT, Locale.getDefault()),
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = colors.textPrimary,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
@@ -1348,21 +1352,35 @@ private fun ManualPeriodEditorDialog(
                 ) {
                     OutlinedButton(
                         onClick = { timePickerIsStart = true },
-                        modifier = Modifier.weight(1f).height(42.dp),
+                        modifier = Modifier.weight(1f).height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
                         Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.accent)
                         Spacer(Modifier.width(4.dp))
-                        Text(formatTime12Hour(startMin), color = colors.textPrimary)
+                        Column(verticalArrangement = Arrangement.Center) {
+                            Text(
+                                text = stringResource(R.string.ui_period_start),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                            Text(formatTime12Hour(startMin), color = colors.textPrimary, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                     OutlinedButton(
                         onClick = { timePickerIsStart = false },
-                        modifier = Modifier.weight(1f).height(42.dp),
+                        modifier = Modifier.weight(1f).height(46.dp),
                         shape = RoundedCornerShape(ExecutingRadii.pill)
                     ) {
                         Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(14.dp), tint = colors.accent)
                         Spacer(Modifier.width(4.dp))
-                        Text(formatTime12Hour(endMin), color = colors.textPrimary)
+                        Column(verticalArrangement = Arrangement.Center) {
+                            Text(
+                                text = stringResource(R.string.ui_period_end),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.textSecondary
+                            )
+                            Text(formatTime12Hour(endMin), color = colors.textPrimary, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
 

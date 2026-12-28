@@ -117,7 +117,6 @@ import `in`.evorez.executing.domain.entitlement.EntitlementManager
 import `in`.evorez.executing.domain.model.AccentPalette
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
-import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
 import `in`.evorez.executing.domain.model.BookApplyActionType
@@ -2315,8 +2314,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                     it.copy(
                         activeFocusProfileId = profile.id,
                         activeFocusBlockerMode = profile.blockerMode.name,
-                        activeFocusAmbientSound = profile.ambientSound.name,
-                        activeFocusAmbientVolume = profile.ambientVolume
                     )
                 }
             } else {
@@ -2332,8 +2329,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
                         activeFocusAutoStartBreak = profile.autoStartBreaks,
                         activeFocusAutoStartNext = profile.autoStartNextSession,
                         activeFocusBlockerMode = profile.blockerMode.name,
-                        activeFocusAmbientSound = profile.ambientSound.name,
-                        activeFocusAmbientVolume = profile.ambientVolume,
                         defaultPomodoroWorkMin = profile.durationMinutes.coerceIn(5, 180),
                         defaultShortBreakMin = profile.shortBreakMinutes.coerceIn(1, 60),
                         defaultLongBreakMin = profile.longBreakMinutes.coerceIn(5, 90)
@@ -2416,17 +2411,6 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun setFocusAmbientSound(sound: FocusAmbientSound, volume: Float) {
-        viewModelScope.launch {
-            val safeVol = volume.coerceIn(0f, 1f)
-            prefs.update {
-                it.copy(
-                    activeFocusAmbientSound = sound.name,
-                    activeFocusAmbientVolume = safeVol
-                )
-            }
-        }
-    }
 
     fun prepareFocusForTask(task: TaskEntity): Boolean {
         val cur = loadedSettings.value ?: AppSettings()
@@ -2900,6 +2884,7 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             if (it.isSuccess) {
                 suppressCelebrationsAfterRestore()
                 refreshPlatformFull(forceAlarms = true)
+                surfaceBackupDiagnostics()
             }
         }
     }
@@ -2922,7 +2907,25 @@ class ExecutingViewModel(application: Application) : AndroidViewModel(applicatio
             if (it.isSuccess) {
                 suppressCelebrationsAfterRestore()
                 refreshPlatformFull(forceAlarms = true)
+                surfaceBackupDiagnostics()
             }
+        }
+    }
+
+    /**
+     * Anything the restore had to drop is logged by BackupDiagnostics and shown here once, so a
+     * "restore succeeded" toast never hides missing voice audio again.
+     */
+    private fun surfaceBackupDiagnostics() {
+        val entries = `in`.evorez.executing.data.backup.BackupDiagnostics.drain()
+        if (entries.isEmpty()) return
+        val droppedVoice = entries.count {
+            it.code == `in`.evorez.executing.data.backup.BackupDiagnostics.CODE_VOICE_ASSET_DROPPED
+        }
+        if (droppedVoice > 0) {
+            _messages.tryEmit(app.getString(R.string.backup_restore_skipped_voice_clips, droppedVoice))
+        } else {
+            _messages.tryEmit("Restore finished with ${entries.size} skipped item(s) — see logs.")
         }
     }
 

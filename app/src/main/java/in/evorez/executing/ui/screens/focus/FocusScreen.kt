@@ -97,7 +97,6 @@ import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
 import `in`.evorez.executing.domain.entitlement.EntitlementManager
 import `in`.evorez.executing.domain.entitlement.FocusPremiumPolicy
 import `in`.evorez.executing.domain.model.AccessTier
-import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusBlockerMode
 import `in`.evorez.executing.domain.model.FocusCompletionSummary
 import `in`.evorez.executing.domain.model.FocusHeatmapCell
@@ -145,7 +144,6 @@ data class FocusControllerCallbacks(
     val onSaveSchedule: (FocusScheduleRule) -> Unit,
     val onDeleteSchedule: (String) -> Unit,
     val onSkipScheduleToday: (String) -> Unit = {},
-    val onSetAmbientSound: (FocusAmbientSound, Float) -> Unit,
     val onShowToast: (String) -> Unit = {}
 )
 
@@ -200,8 +198,6 @@ fun FocusScreen(
                 activeFocusPhase = FocusSessionPhase.WORK.name,
                 activeFocusPlannedSeconds = if (s.activeFocusRunning || s.activeFocusAccumulatedMs > 0L) s.activeFocusPlannedSeconds else plannedSec,
                 activeFocusBlockerMode = profile.blockerMode.name,
-                activeFocusAmbientSound = profile.ambientSound.name,
-                activeFocusAmbientVolume = profile.ambientVolume,
                 activeFocusCyclesTotal = profile.cyclesBeforeLongBreak,
                 activeFocusAutoStartBreak = profile.autoStartBreaks,
                 activeFocusAutoStartNext = profile.autoStartNextSession
@@ -233,11 +229,6 @@ fun FocusScreen(
         onUpdateSettings { s ->
             val updated = FocusStoreCodec.decodeSchedules(s.focusSchedulesJson).filterNot { it.id == ruleId }
             s.copy(focusSchedulesJson = FocusStoreCodec.encodeSchedules(updated))
-        }
-    },
-    onSetAmbientSound: (FocusAmbientSound, Float) -> Unit = { sound, vol ->
-        onUpdateSettings { s ->
-            s.copy(activeFocusAmbientSound = sound.name, activeFocusAmbientVolume = vol.coerceIn(0f, 1f))
         }
     },
     onFinishWithTaskOption: ((completed: Boolean, updateLinkedHabit: Boolean, completeLinkedTask: Boolean) -> Unit)? = null,
@@ -430,7 +421,7 @@ fun FocusScreen(
         capabilityRefreshTick,
         settings.focusShortFormGuardEnabled,
         settings.focusProtectionEnabled,
-        settings.focusAccessibilityGuardEnabled,
+        settings.focusShieldOverlayEnabled,
         settings.focusProfilesJson,
         settings.focusAppLimitsJson
     ) {
@@ -528,9 +519,6 @@ fun FocusScreen(
     val nextScheduledOccurrence = remember(schedules, settings.focusSkippedScheduleKeys, nowEpochMs) {
         FocusScheduleEngine.nextScheduledOccurrence(schedules, settings.focusSkippedScheduleKeys, ZonedDateTime.now())
     }
-    // Ambient soundscapes are permanently removed from the product; the field survives only so
-    // older serialized profiles still decode.
-    val ambientSound = FocusAmbientSound.NONE
     val blockerMode = remember(settings.activeFocusBlockerMode) {
         runCatching { FocusBlockerMode.valueOf(settings.activeFocusBlockerMode) }.getOrDefault(FocusBlockerMode.BALANCED)
     }

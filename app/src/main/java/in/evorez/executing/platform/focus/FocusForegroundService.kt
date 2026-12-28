@@ -19,7 +19,6 @@ import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
-import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusInterventionKind
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProtectionReadiness
@@ -36,9 +35,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the Focus Mode chronometer notification, offline ambient audio playback, Quick Settings
- * tile sync, and optional UsageStats distraction guard updated accurately using persisted
- * monotonic + wall-clock timestamps.
+ * Keeps the Focus Mode chronometer notification, Quick Settings tile sync and the UsageStats
+ * distraction guard updated accurately using persisted monotonic + wall-clock timestamps.
+ * (Ambient audio playback was removed with the feature itself.)
  */
 class FocusForegroundService : Service() {
 
@@ -177,13 +176,13 @@ class FocusForegroundService : Service() {
 
                 updateNotificationIfNeeded(s)
 
-                // UsageStats reminder-only fallback when Accessibility Guard is off:
-                // Never poll while screen is off, and never bypass Android background activity launch restrictions.
+                // Primary distraction guard (owner decision 2026-12-24: the Accessibility service is
+                // gone). Usage Access tells us the foreground app; "Display over other apps" lets the
+                // Shield overlay cover it. Never poll while the screen is off.
                 val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val interactive = pm?.isInteractive ?: true
                 if (interactive &&
                     s.focusProtectionEnabled &&
-                    !FocusCapabilities.isAccessibilityServiceEnabled(applicationContext) &&
                     FocusCapabilities.hasUsageStatsPermission(applicationContext)
                 ) {
                     val profile = FocusProtectionRuntime.activeProfileFor(s)
@@ -205,12 +204,14 @@ class FocusForegroundService : Service() {
                                 prefsRepo.update { cur ->
                                     cur.copy(focusInterruptionsJson = FocusStoreCodec.appendInterruption(cur.focusInterruptionsJson, ev))
                                 }
-                                // Compliant user-visible notification intervention (does not attempt background startActivity)
+                                // Overlay granted: the Shield may take the screen. Otherwise stay with the
+                                // compliant notification and never attempt a background activity start.
                                 FocusProtectionRuntime.dispatchIntervention(
                                     context = applicationContext,
                                     settings = s,
                                     decision = decision,
-                                    allowShieldActivityLaunch = false
+                                    allowShieldActivityLaunch =
+                                        FocusCapabilities.isShieldOverlayGranted(applicationContext)
                                 )
                             }
                         }
