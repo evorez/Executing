@@ -95,7 +95,12 @@ class P10ContentLicensingAuditTest {
         copyrighted.forEach { (id, record) ->
             val note = record.editionOrTranslationNote.lowercase()
             assertWithMessage(id).that(note).contains("original")
-            assertWithMessage(id).that(note.contains("no ") || note.contains("zero")).isTrue()
+
+            // Every modern title must carry an explicit limitation: what is *not* reproduced. A note
+            // that only describes the commentary leaves the reader guessing how far the copy goes.
+            val limitation = record.limitationsNote.lowercase()
+            assertWithMessage(id).that(limitation.trim()).isNotEmpty()
+            assertWithMessage(id).that(limitation.contains("no ")).isTrue()
         }
     }
 
