@@ -104,10 +104,17 @@ object FocusMediaSession {
     }
 
     private class CallbackHolder(
-        private val onPause: () -> Unit,
-        private val onEnd: () -> Unit
+        private val pauseAction: () -> Unit,
+        private val endAction: () -> Unit
     ) : MediaSession.Callback() {
-        override fun onPause() = onPause()
-        override fun onStop() = onEnd()
+        // Named apart from the callback methods on purpose: `override fun onPause() = onPause()`
+        // resolves to itself and recurses.
+        override fun onPause() {
+            pauseAction()
+        }
+
+        override fun onStop() {
+            endAction()
+        }
     }
 }
