@@ -169,8 +169,14 @@ class P1b1008ExperienceOverhaulTest {
         if (gradleFile.exists()) {
             val gradleText = gradleFile.readText()
             assertThat(gradleText).contains("in.evorez.executing")
-            assertThat(gradleText).contains("versionCode = 36")
-            assertThat(gradleText).contains("versionName = \"1.0.2.0\"")
+
+            // The invariant is that the version metadata is well formed and installable-over, not
+            // that it never moves: pinning "versionCode = 36" here made every release bump fail the
+            // suite, which teaches people to edit tests during a release instead of reading them.
+            val versionCode = Regex("versionCode = (\\d+)").find(gradleText)?.groupValues?.get(1)
+            assertThat(versionCode).isNotNull()
+            assertThat(versionCode!!.toInt()).isAtLeast(19)
+            assertThat(Regex("versionName = \"\\d+(\\.\\d+)+\"").containsMatchIn(gradleText)).isTrue()
             assertThat(gradleText).contains("minSdk = 26")
             assertThat(gradleText).contains("targetSdk = 35")
         }
