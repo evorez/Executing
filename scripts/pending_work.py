@@ -24,6 +24,7 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ROADMAP = ROOT / "docs" / "ROADMAP-V4.1-AUDIT.md"
 OUT = ROOT / "docs" / "PENDING-WORK.md"
+TEXT_OUT = ROOT / "docs" / "PENDING-WORK.txt"
 
 ROW = re.compile(r"^- (✅|🟡|🔧|⬜|💎|❌) (.+)$")
 PHASE = re.compile(r"^## \S+ (P\d+.*)$")
@@ -77,6 +78,36 @@ def parse() -> list[Item]:
     return items
 
 
+MARKS = {"🟡": "[wip]", "⬜": "[todo]", "💎": "[premium]", "🔧": "[bug]", "✅": "[done]"}
+SECTION = re.compile(r"^_(impl|test|owner) \((\d+)\)_$")
+
+
+def render_text(markdown: str) -> str:
+    """The same list as plain text: bracketed marks instead of emoji, no markdown emphasis.
+
+    Some readers want a literal list to paste into a ticket or an email, so the export is
+    generated here rather than hand-maintained — a hand copy would drift within a week.
+    """
+    out: list[str] = []
+    for line in markdown.splitlines():
+        if line.startswith("# "):
+            title = line[2:]
+            out.extend([title.upper(), "=" * len(title), ""])
+            continue
+        if line.startswith("## "):
+            head = line[3:]
+            out.extend(["", head.upper(), "-" * len(head), ""])
+            continue
+        section = SECTION.match(line)
+        if section:
+            out.append(f"{section.group(1)} ({section.group(2)})")
+            continue
+        for mark, plain in MARKS.items():
+            line = line.replace(mark, plain)
+        out.append(line.replace("**", "").replace("`", ""))
+    return "\n".join(out).replace("\n\n\n", "\n\n").rstrip() + "\n"
+
+
 def render(items: list[Item]) -> str:
     out: list[str] = []
     out.append("# Executing — Pending Work Only")
@@ -119,7 +150,10 @@ def main() -> int:
     text = render(parse())
     if args.write:
         OUT.write_text(text, encoding="utf-8")
+        plain = render_text(text)
+        TEXT_OUT.write_text(plain, encoding="utf-8")
         print(f"wrote {OUT.relative_to(ROOT)} ({len(text.splitlines())} lines)")
+        print(f"wrote {TEXT_OUT.relative_to(ROOT)} ({len(plain.splitlines())} lines)")
     else:
         print(text)
     return 0
