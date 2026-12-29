@@ -1,6 +1,6 @@
 # Installed skills — inventory & usage
 
-**169 active skills** from 13 vendored, license-clean upstreams. Every skill is Markdown-first
+**170 active skills** from 14 vendored, license-clean upstreams. Every skill is Markdown-first
 (`SKILL.md` + references); the only binary was an unreferenced 1.6 MB screenshot, which was dropped.
 
 **Nothing here changes the app.** These are instruction files for whoever (human or agent) works on the
@@ -26,6 +26,7 @@ READMEs are kept verbatim as `UPSTREAM-README*.md`.
 | PR/CI & security | [getsentry/skills](https://github.com/getsentry/skills) | Apache-2.0 (`LICENSE-getsentry-skills.txt`) | `6bc9c0e` | 10 |
 | CI authoring | [callstackincubator/agent-skills](https://github.com/callstackincubator/agent-skills) | MIT (`LICENSE-callstackincubator-agent-skills.txt`) | `59e9d17` | 1 |
 | Design & motion | [emilkowalski/skills](https://github.com/emilkowalski/skills) | MIT (`LICENSE`) | `82d613b` | 17 |
+| Research & reading | [Panniantong/Agent-Reach](https://github.com/Panniantong/Agent-Reach) | MIT (`LICENSE-agent-reach.txt`) | `main` @ `1.6.3` | 1 |
 | Android UI singles | [wshobson/agents](https://github.com/wshobson/agents) · [ehmo/platform-design-skills](https://github.com/ehmo/platform-design-skills) · [drjacky/claude-android-ninja](https://github.com/drjacky/claude-android-ninja) | MIT (`LICENSE-wshobson-agents.txt`, `LICENSE-ehmo-platform-design-skills.txt`, `LICENSE-drjacky-android-ninja.txt`) | `6bd8827` · `571fd52` · `5d40f86` | 3 |
 
 Deliberately **not** installed: Flutter, React Native, web/frontend, Django, Solana, TV/Wear/Auto/XR,
@@ -100,6 +101,15 @@ Media3, Kotlin Multiplatform. `vercel/*` publishes no Android or Compose skills,
 
 ---
 
+### Research & reading — `Panniantong/Agent-Reach` (1)
+
+`agent-reach` — read-only capture of platform content an agent's own tools cannot see: YouTube
+transcripts, Reddit threads, GitHub repos/issues, X posts, Xiaohongshu notes, Bilibili, V2EX,
+Xueqiu quotes, LinkedIn/Boss job descriptions, podcasts. Ships as a Python CLI plus this skill; the
+CLI is **not** a dependency of the app and nothing under `app/` references it. See
+`.claude/skills/agent-reach/INSTALL.md` for the bootstrap command and for what cannot work in a
+headless sandbox.
+
 ## Which skills get loaded for which job
 
 Skills are only worth installing if they are actually opened. Working set by task:
@@ -146,4 +156,4 @@ reference but are not part of the active set, so the installed list has no off-t
 `flake-triage` · `render-evidence` · `steward`
 
 Skipped on purpose: `android-retrofit` and `rxjava-to-coroutines-migration` (this app has neither),
-`coil-compose` (no Coil). **Total active skills: 169.**
+`coil-compose` (no Coil). **Total active skills: 170.**
