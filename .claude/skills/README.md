@@ -1,6 +1,7 @@
 # Installed skills — inventory & usage
 
-**171 active skills** from 15 vendored, license-clean upstreams. Every skill is Markdown-first
+**176 active skills**: 171 vendored from 15 licence-clean upstreams, plus **5 repo-authored skills**
+(the four `executing-*` pillars and the pipeline) that exist only here. Every skill is Markdown-first
 (`SKILL.md` + references); the only binary was an unreferenced 1.6 MB screenshot, which was dropped.
 
 **Nothing here changes the app.** These are instruction files for whoever (human or agent) works on the
@@ -127,6 +128,15 @@ Stdlib-only Python, no network for search. The sibling skills in that upstream (
 slides, banners and social images through Gemini/MuAPI, which is marketing work this app does not
 need and would add API-key handling to the repo. Say so if you want `design-system` added.
 
+### Repo-authored — written for this project (5)
+
+`executing-design-system` · `executing-data-safety` · `executing-performance` ·
+`executing-release-quality` — the four non-negotiables in `CLAUDE.md` as domain skills — plus
+`executing-pipeline`, the master skill that sequences them. They are not
+vendored and carry no upstream licence; they are maintained here, routed by
+`python3 scripts/skills_route.py`, and they outrank a generic skill by design (see `PATH_RULES` and
+`CATEGORIES` in that script).
+
 ## Which skills get loaded for which job
 
 Skills are only worth installing if they are actually opened. Working set by task:
@@ -173,4 +183,8 @@ reference but are not part of the active set, so the installed list has no off-t
 `flake-triage` · `render-evidence` · `steward`
 
 Skipped on purpose: `android-retrofit` and `rxjava-to-coroutines-migration` (this app has neither),
-`coil-compose` (no Coil). **Total active skills: 171.**
+`coil-compose` (no Coil). **Total active skills: 176.**
+
+_This number is machine-checked: `python3 scripts/test_skills_route.py` compares it with a glob over
+`.claude/skills/*/SKILL.md` and fails on drift. It drifted by four (the pillar skills were missing
+from this table) until the check existed._

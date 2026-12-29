@@ -18,6 +18,32 @@ the domain rules. How the pipeline binds here, without changing any of its steps
 | VERIFY | device-only checks are listed, never claimed as run |
 | decision loop | pushing is the owner's call — unverified stays ❌, not "probably fine" |
 
+## Mandatory pipeline — `.claude/skills/executing-pipeline/`
+
+Load **`executing-pipeline` first on any substantial task.** It is the twelve-step loop; the other
+175 skills are what it selects from. Two commands carry it, both dependency-free and deterministic:
+
+```bash
+python3 scripts/skills_route.py "<what you are about to do>" --paths <files you will touch>
+python3 scripts/skills_verify.py --all --ci        # runs the gates below, reports what each proves
+```
+
+```
+Understand → Analyse → Inspect → Select skills → Read skills → Research (only if the repo cannot
+answer) → Re-evaluate → Implement → Test → Verify
+   ✅ → regression check → evidence (path:line) → complete
+   ❌ → diagnose → question the assumption → re-route with the error text → research → re-implement
+       → reverify
+```
+
+- **Read the routed SKILL.md files before writing code.** A route is advice; the skill is the rule.
+- **Compilation is not functional success.** `skills_verify.py` proves consistency, never behaviour.
+  Say which of JVM tests / emulator / device actually ran, and leave the rest unproven by name.
+- **Failure re-routes, it does not retry.** `python3 scripts/skills_route.py "<the error text>"`.
+- **No fabricated evidence.** No exit code you did not see, no ✅ without a resolving `path:line`.
+- The router's inventory test (`python3 scripts/test_skills_route.py`) fails on drift between
+  `.claude/skills/README.md` and the 176 skills on disk. Keep both true.
+
 ## Commands
 
 ```bash
@@ -85,6 +111,7 @@ Only load what the task needs (Anthropic progressive disclosure). Paths are `.cl
 
 | Task | Skills to load first |
 |---|---|
+| Any substantial task | `executing-pipeline` first, then the rows below |
 | Plan / spec a roadmap item | `to-spec` → `planning-and-task-breakdown` → `to-tickets` → `sharpen` |
 | Write or change Kotlin/Compose | `android-viewmodel` · `compose-component-design` · `compose-state-and-effects` · `kotlin-control-flow` |
 | Screen layout or motion | `mobile-android-design` · `android-design-guidelines` · `compose-animations` · `animate` |

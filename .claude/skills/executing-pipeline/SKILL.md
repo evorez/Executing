@@ -1,0 +1,137 @@
+---
+name: executing-pipeline
+description: The mandatory engineering pipeline for this repository - understand, analyse, inspect source, select and read the relevant skills, research when the repo cannot answer, implement, test, verify, then loop on failure. Load this FIRST for any substantial task, before picking a domain skill. It routes with scripts/skills_route.py and verifies with scripts/skills_verify.py, and it forbids claiming success from a compile.
+metadata:
+  owner: repo
+  introduced: 2026-12-29
+---
+
+# Executing — the pipeline
+
+Twelve steps. They are cheap; skipping them is what costs days. Each step names a command so the
+step is a fact you can paste into a report, not a mood.
+
+```
+Understand → Analyse → Inspect source → Select skills → Read skills → Research web
+   → Re-evaluate → Implement → Test → Verify
+        ✅ success → regression check → evidence → complete
+        ❌ failure → diagnose → reconsider assumptions → re-route → research alternative
+                   → implement again → reverify
+```
+
+## 1–3. Understand, analyse, inspect
+
+- Restate the request in one sentence, including what is **excluded**. If the wording allows two
+  readings, say which one you took.
+- Read `CLAUDE.md` — rules, quality bar, "do not fix these". This file does not repeat them.
+- Inspect before deciding: `rg` the symbol, read the file, read the test that already covers it. A
+  plan built on an imagined file is the most expensive kind of wrong.
+
+## 4. Select skills — do not guess
+
+```bash
+python3 scripts/skills_route.py "<what you are about to do>" \
+  --paths <files you will touch>
+```
+
+The router is deterministic: glob discovery over `.claude/skills/*/SKILL.md`, path rules, English and
+Hinglish keywords, IDF-weighted description overlap. Same input, same output, no model.
+
+- Take the **top 3**. Add `--expand` when the task spans layers (e.g. schema + UI + CI).
+- Trust a path rule over a keyword: a file under `ui/theme/` is a design-system question no matter
+  how the task is phrased.
+- If the route looks wrong, that is a finding — record it and route manually, don't proceed blind.
+
+## 5. Read the skills — actually read them
+
+Open each selected `SKILL.md`, follow its "Load this when" and non-negotiables, and open
+`references/*.md` only when the answer depends on a number the SKILL.md does not carry. Then say, in
+one line each, what the skill changed about your plan. If nothing changed, you either picked the
+wrong skill or did not read it.
+
+## 6. Research — only when the repo cannot answer
+
+Repo first: source, tests, `docs/`, git history. Then official docs. Then the web (`web_search`,
+`fetch_page`, or `agent-reach` for platform content). Cite what you used. An answer invented from
+memory about an API that changed is a defect, not a shortcut.
+
+## 7. Re-evaluate before writing code
+
+After reading skills and research, re-answer: does the plan still hold? Name what changed. This is
+the step that catches "the skill says this pattern is banned here".
+
+## 8. Implement
+
+Smallest change that satisfies the requirement. Behaviour, never aesthetics: edition identity,
+themes and Liquid Glass navigation are off-limits without written owner approval (rule 1). No
+feature changes ride along with a fix.
+
+## 9. Test
+
+Write the test that would fail if the change were wrong, and run what can run:
+
+| Variant | Command | What it proves |
+|---|---|---|
+| JVM + Robolectric | `:app:testDebugUnitTest` | logic and framework behaviour |
+| Compile | `:app:compileDebugKotlin` / CI `guard-compile` | that the code type-checks |
+| Instrumented | CI `connectedDebugAndroidTest` | real Android runtime (emulator) |
+| Device | manual checklist in `docs/OWNER-ACTIONS.md` §6 | the phone-only claims |
+
+This sandbox has no JDK: the first real compile signal is CI. Read failures from check-run
+annotations, not from logs (they are not downloadable here).
+
+## 10. Verify — reuse the gates, never invent them
+
+```bash
+python3 scripts/skills_verify.py                 # fast gates
+python3 scripts/skills_verify.py --all --ci      # + audits, footguns, CI state for HEAD
+```
+
+It runs `preflight.py`, `strings_audit.py`, `res_ref_check.py`, `quality_bar.py`,
+`roadmap_verify.py`, `v41_verify.py`, `footgun-scan` and `final_audit.py`, and reports each gate's
+exit code with what that gate actually proves.
+
+**Compilation is not functional success.** A green verifier means the tree is consistent. It does
+not mean the button works. Never write "verified" for behaviour you did not execute.
+
+## ✅ On success
+
+1. **Regression check** — rerun the gates plus the tests nearest the change; paste the numbers.
+2. **Evidence** — `docs/` row or commit message carrying `path:line`, the command, and the exit
+   code. A ✅ without a resolving reference is not ✅ (`scripts/roadmap_verify.py` enforces it).
+3. **Complete** — say what is still unproven, by name. "Device-only: 3 items" is a complete answer;
+   "all good" is not.
+
+## ❌ On failure
+
+1. **Diagnose** the actual message — the first error, not the tenth.
+2. **Reconsider assumptions** — usually the plan, not the code.
+3. **Re-route**:
+
+   ```bash
+   python3 scripts/skills_route.py "<the failure text>" --paths <the failing file>
+   ```
+
+   A compile error is a build skill; a flaky test is a test skill; a data-loss path is data safety.
+4. **Research the alternative** if the first approach is genuinely blocked — say why it was blocked.
+5. **Implement again**, then **reverify** from step 10. A retry without a changed assumption is just
+   noise.
+
+## Non-negotiables
+
+1. **Never fabricate evidence.** No invented exit codes, no "tests pass" without a run, no ✅
+   without `path:line`. Unverified stays ❌ and says why.
+2. **Never weaken a test to make it pass.** A test that pinned a value that must change (`versionCode`)
+   is a broken invariant — fix the invariant, not the assertion's teeth.
+3. **Never bulk-apply a skill.** `.claude/skills/**` is reference; `app/` changes are hand-made.
+4. **Never claim device behaviour** from a sandbox run.
+5. **Never merge to `main` directly**; releases go through the signed workflow.
+6. Keep it dependency-free — scripts use the Python standard library only, because CI runs them.
+
+## Known limits of this pipeline
+
+- The router is keyword-based. It does not understand "make it feel premium"; it understands paths
+  and domain words. Feed it the file paths when the wording is vague.
+- `final_audit.py` fails today on a missing `baseline-prof.txt`. That is a real, device-side gap, not
+  a bug in the gate — do not "fix" it by deleting the check.
+- CI logs are unreadable from this sandbox; use check-run annotations.
