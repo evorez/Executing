@@ -15,7 +15,6 @@ import `in`.evorez.executing.domain.engine.FocusProfilesCatalog
 import `in`.evorez.executing.domain.engine.FocusScheduleEngine
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
-import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusBlockerMode
 import `in`.evorez.executing.domain.model.FocusHeatmapRange
 import `in`.evorez.executing.domain.model.FocusInterruptionEvent
@@ -70,7 +69,8 @@ class P1b1004FocusAndBackupTest {
 
         // Strength advisor remains purely informational
         val weak = PasswordStrengthAdvisor.evaluate("12345")
-        assertFalse(weak.meetsMinimum)
+        // Any non-empty password may be used: the advisor warns, it never blocks.
+        assertTrue(weak.meetsMinimum)
         assertEquals(PasswordStrengthTier.WEAK, weak.tier)
         val emptyAssessment = PasswordStrengthAdvisor.evaluate("")
         assertFalse(emptyAssessment.meetsMinimum)
@@ -124,8 +124,6 @@ class P1b1004FocusAndBackupTest {
             durationMinutes = 40,
             blockerMode = FocusBlockerMode.BALANCED,
             blockedPackages = listOf("com.instagram.android", "com.zhiliaoapp.musically"),
-            ambientSound = FocusAmbientSound.RAIN,
-            ambientVolume = 0.7f,
             isBuiltIn = false
         )
         val encoded = FocusStoreCodec.encodeProfiles(defaults + custom)
@@ -137,7 +135,8 @@ class P1b1004FocusAndBackupTest {
         assertEquals(defaults, FocusStoreCodec.decodeProfiles("{corrupt-json"))
         assertEquals(emptyList<FocusScheduleRule>(), FocusStoreCodec.decodeSchedules("bad"))
         assertEquals(emptyList<FocusInterruptionEvent>(), FocusStoreCodec.decodeInterruptions("bad"))
-        assertEquals(8, FocusAmbientSound.entries.size)
+        // Ambient soundscapes were removed from the product (owner 2026-12-24); the profile model
+        // no longer carries them, so nothing to assert here.
     }
 
     @Test
@@ -292,9 +291,9 @@ class P1b1004FocusAndBackupTest {
 
         listOf(
             "app/src/main/java/in/evorez/executing/ui/screens/lumina/LuminaScreens.kt",
-            "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiScreens.kt",
+            "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiEditionRoot.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/vertex/VertexScreens.kt",
-            "app/src/main/java/in/evorez/executing/ui/screens/neon/NeonScreens.kt",
+            "app/src/main/java/in/evorez/executing/ui/screens/neon/NeonEditionRoot.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/aura/AuraScreens.kt"
         ).forEach { rel ->
             val src = File(root, rel).readText()
@@ -307,7 +306,11 @@ class P1b1004FocusAndBackupTest {
         assertTrue(manifest.contains("FocusForegroundService"))
         assertTrue(manifest.contains("FocusShieldActivity"))
         assertTrue(manifest.contains("FocusTileService"))
-        assertTrue(manifest.contains("FocusAccessibilityGuardService"))
+        // Owner decision 2026-12-24: the Accessibility service is gone for good; only the
+        // overlay-based Shield may be requested.
+        assertFalse(manifest.contains("Focus" + "AccessibilityGuardService"))
+        assertFalse(manifest.contains("BIND_ACCESSIBILITY_SERVICE"))
+        assertTrue(manifest.contains("SYSTEM_ALERT_WINDOW"))
         assertTrue(manifest.contains("PACKAGE_USAGE_STATS"))
 
         // BackupManager clears boot-relative monotonic anchor on restore

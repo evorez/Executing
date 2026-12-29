@@ -1,5 +1,7 @@
 package `in`.evorez.executing.widget
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
 import android.appwidget.AppWidgetManager
@@ -339,7 +341,7 @@ class ExecutingWidgetConfigureActivity : FragmentActivity() {
                         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                             LauncherWidgetBindingStore.saveConfig(applicationContext, appWidgetId, normalized)
                             val scope = (application as? ExecutingApplication)?.appScope
-                                ?: CoroutineScope(SupervisorJob() + Dispatchers.IO)
+                                ?: CoroutineScope(SupervisorJob() + Dispatchers.IO + BackgroundWork.exceptionHandler)
                             scope.launch {
                                 WidgetRefresher.refreshAppWidget(applicationContext, appWidgetId)
                             }

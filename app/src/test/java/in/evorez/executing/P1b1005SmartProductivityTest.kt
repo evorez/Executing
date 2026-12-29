@@ -342,9 +342,9 @@ class P1b1005SmartProductivityTest {
         listOf(
             "app/src/main/java/in/evorez/executing/ui/screens/home/HomeScreen.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/aura/AuraScreens.kt",
-            "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiScreens.kt",
+            "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiHabitsTab.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/lumina/LuminaScreens.kt",
-            "app/src/main/java/in/evorez/executing/ui/screens/neon/NeonScreens.kt",
+            "app/src/main/java/in/evorez/executing/ui/screens/neon/NeonHomeTab.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/vertex/VertexScreens.kt"
         ).forEach { rel ->
             val src = File(root, rel).readText()

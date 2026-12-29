@@ -2,6 +2,7 @@ package `in`.evorez.executing
 
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
+import `in`.evorez.executing.core.i18n.AppLanguageStore
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -68,6 +69,14 @@ import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 class MainActivity : FragmentActivity() {
+
+    /**
+     * Runs before the first resource lookup, which is the only moment a Chatty app like this can
+     * change language without a flash of the previous one. See AppLanguageStore.wrap.
+     */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLanguageStore.wrap(newBase))
+    }
 
     private val viewModel: ExecutingViewModel by viewModels()
     private var lockError by mutableStateOf<String?>(null)

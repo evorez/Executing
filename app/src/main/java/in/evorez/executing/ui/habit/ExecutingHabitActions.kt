@@ -120,7 +120,6 @@ import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.BookApplyActionType
 import `in`.evorez.executing.domain.model.BookCatalogItem
 import `in`.evorez.executing.domain.model.BookContent
-import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProfile
 import `in`.evorez.executing.domain.model.FocusScheduleRule

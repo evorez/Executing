@@ -1,5 +1,7 @@
 package `in`.evorez.executing.widget
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
@@ -376,7 +378,7 @@ class LauncherWidgetPinnedReceiver : BroadcastReceiver() {
             }
         }
         val pendingResult = goAsync()
-        CoroutineScope(Dispatchers.IO).launch {
+        BackgroundWork.launch {
             try {
                 WidgetRefresher.refreshAll(context.applicationContext)
             } finally {

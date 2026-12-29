@@ -28,8 +28,6 @@ import `in`.evorez.executing.platform.focus.FocusCapabilities
 import `in`.evorez.executing.platform.focus.FocusProtectionRuntime
 import `in`.evorez.executing.platform.focus.FocusSessionCoordinator
 import `in`.evorez.executing.platform.focus.FocusTileService
-import `in`.evorez.executing.platform.focus.ShortFormInspectResult
-import `in`.evorez.executing.platform.focus.ShortFormViewInspector
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -532,66 +530,19 @@ class P1b1004cFocusProtectionTest {
     }
 
     @Test
-    fun shortFormInspector_protectsNormalVideosAndDmsAndFlagsUnverifiedUiGracefully() {
-        // Positive matches
-        assertEquals(
-            ShortFormInspectResult.SHORT_FORM_DETECTED,
-            ShortFormViewInspector.inspect("com.google.android.youtube", listOf("com.google.android.youtube:id/reel_recycler"))
-        )
-        assertEquals(
-            ShortFormInspectResult.SHORT_FORM_DETECTED,
-            ShortFormViewInspector.inspect("com.instagram.android", listOf("com.instagram.android:id/clips_viewer_view_pager"))
-        )
-
-        // Negative safety guards: DMs & standard long-form watch player must NEVER trigger
-        assertEquals(
-            ShortFormInspectResult.SAFE_NON_SHORT_FORM,
-            ShortFormViewInspector.inspect(
-                "com.instagram.android",
-                listOf("com.instagram.android:id/direct_thread_recycler", "com.instagram.android:id/clips_viewer")
-            )
-        )
-        assertEquals(
-            ShortFormInspectResult.SAFE_NON_SHORT_FORM,
-            ShortFormViewInspector.inspect(
-                "com.google.android.youtube",
-                listOf("com.google.android.youtube:id/watch_player")
-            )
-        )
-
-        // Empty/obfuscated view IDs -> UNVERIFIED_UI (manual fallback only)
-        assertEquals(
-            ShortFormInspectResult.UNVERIFIED_UI,
-            ShortFormViewInspector.inspect("com.instagram.android", emptyList())
-        )
-
-        // Individual feature toggles respected
-        val profile = FocusProfilesCatalog.BUILT_IN_PROFILES.first().copy(shortFormGuardEnabled = true)
-        val ytOnlyOff = AppSettings(
-            focusProtectionEnabled = true,
-            focusShortFormGuardEnabled = true,
-            focusShortFormYouTubeEnabled = false,
-            focusShortFormInstagramEnabled = true,
-            focusProfilesJson = FocusStoreCodec.encodeProfiles(listOf(profile))
-        )
-        assertFalse(FocusProtectionRuntime.shouldCheckShortFormForPackage(ytOnlyOff, profile, "com.google.android.youtube"))
-        assertTrue(FocusProtectionRuntime.shouldCheckShortFormForPackage(ytOnlyOff, profile, "com.instagram.android"))
-    }
-
-    @Test
-    fun readinessStates_neverReportActiveWhenAccessibilityUnenabled() {
+    fun readinessStates_neverReportActiveWhenShieldOverlayMissing() {
         val baseSettings = AppSettings(
             focusProtectionEnabled = true,
-            focusAccessibilityGuardEnabled = false
+            focusShieldOverlayEnabled = false
         )
         val snap = FocusCapabilities.snapshot(app, shortFormOptIn = false, settings = baseSettings)
-        assertFalse(snap.isAccessibilityServiceEnabled)
+        assertFalse(snap.isShieldOverlayGranted)
         assertTrue(snap.protectionReadiness != FocusProtectionReadiness.ACTIVE_PROTECTION)
 
         // Permission revoked while previously active -> INTERRUPTED
         val revokedSettings = AppSettings(
             focusProtectionEnabled = true,
-            focusAccessibilityGuardEnabled = true
+            focusShieldOverlayEnabled = true
         )
         val revokedSnap = FocusCapabilities.snapshot(app, shortFormOptIn = false, settings = revokedSettings)
         assertEquals(FocusProtectionReadiness.INTERRUPTED, revokedSnap.protectionReadiness)
@@ -687,7 +638,15 @@ class P1b1004cFocusProtectionTest {
         // invasive/VPN/overlay/tracking permissions remain banned.
         assertTrue(manifest.contains("android.permission.INTERNET"))
         assertFalse("AD_ID must not be added", manifest.contains("com.google.android.gms.permission.AD_ID"))
-        assertFalse("SYSTEM_ALERT_WINDOW must not be added", manifest.contains("android.permission.SYSTEM_ALERT_WINDOW"))
+        // The Focus Shield draws an overlay over a blocked app, on purpose: an overlay cannot read
+        // the screen, while an Accessibility service could. SYSTEM_ALERT_WINDOW is therefore
+        // required for Settings.canDrawOverlays; what stays banned is the Accessibility route.
+        assertTrue(
+            "the overlay Shield needs SYSTEM_ALERT_WINDOW",
+            manifest.contains("android.permission.SYSTEM_ALERT_WINDOW")
+        )
+        assertFalse("no Accessibility service may be declared", manifest.contains("BIND_ACCESSIBILITY_SERVICE"))
+        assertFalse("no accessibility-service element", manifest.contains("android.accessibilityservice"))
         assertFalse("BIND_VPN_SERVICE must not be added", manifest.contains("android.permission.BIND_VPN_SERVICE"))
         assertTrue(manifest.contains("android.permission.PACKAGE_USAGE_STATS"))
 

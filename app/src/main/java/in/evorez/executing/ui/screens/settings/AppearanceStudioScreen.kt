@@ -32,6 +32,13 @@ import androidx.compose.material.icons.outlined.FontDownload
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.SettingsBrightness
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.ui.platform.LocalContext
+import `in`.evorez.executing.core.i18n.AppLanguage
+import `in`.evorez.executing.core.i18n.AppLanguageStore
+import `in`.evorez.executing.data.cloud.findActivityOrNull
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -1376,6 +1383,10 @@ fun AppearanceStudioScreen(
                 )
             }
 
+            item(key = "app_language") {
+                LanguagePreferenceCard()
+            }
+
             item(key = "typography_link") {
                 ExecutingCard(
                     onClick = {
@@ -1538,4 +1549,112 @@ private fun UnifiedPreviewPill(label: String, bg: Color, fg: Color) {
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
         )
     }
+}
+
+/**
+ * App language. Mandatory the moment the app ships more than one language: a user who cannot find
+ * the switch will never see the translations, and Android 12 and below has no system setting to
+ * fall back on.
+ */
+@Composable
+private fun LanguagePreferenceCard() {
+    val context = LocalContext.current
+    val colors = ExecutingTheme.colors
+    val haptics = LocalExecutingHaptics.current
+    var selected by remember { mutableStateOf(AppLanguageStore.current(context)) }
+    var showPicker by remember { mutableStateOf(false) }
+
+    ExecutingCard(
+        onClick = {
+            haptics.buttonPress()
+            showPicker = true
+        }
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Translate,
+                    contentDescription = null,
+                    tint = colors.accent,
+                    modifier = Modifier.size(22.dp)
+                )
+                Column {
+                    Text(
+                        text = stringResource(R.string.language_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = colors.textPrimary
+                    )
+                    Text(
+                        text = stringResource(selected.labelRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.textTertiary
+            )
+        }
+    }
+
+    if (!showPicker) return
+
+    AlertDialog(
+        onDismissRequest = { showPicker = false },
+        title = { Text(text = stringResource(R.string.language_title)) },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = { showPicker = false }) {
+                Text(text = stringResource(R.string.a11y_cancel))
+            }
+        },
+        text = {
+            Column {
+                Text(
+                    text = stringResource(R.string.language_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                AppLanguage.entries.forEach { language ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                haptics.buttonPress()
+                                selected = language
+                                showPicker = false
+                                context.findActivityOrNull()?.let { AppLanguageStore.applyTo(it, language) }
+                            }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = selected == language, onClick = null)
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = stringResource(language.labelRes),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
+                if (selected.isRtl) {
+                    Text(
+                        text = stringResource(R.string.language_rtl_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textTertiary
+                    )
+                }
+            }
+        }
+    )
 }

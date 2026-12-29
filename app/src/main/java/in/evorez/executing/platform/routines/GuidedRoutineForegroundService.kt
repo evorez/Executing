@@ -1,5 +1,7 @@
 package `in`.evorez.executing.platform.routines
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -43,7 +45,7 @@ import java.time.LocalDate
  */
 class GuidedRoutineForegroundService : Service() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BackgroundWork.exceptionHandler)
     private var monitorJob: Job? = null
     private var lastSignature: String? = null
 

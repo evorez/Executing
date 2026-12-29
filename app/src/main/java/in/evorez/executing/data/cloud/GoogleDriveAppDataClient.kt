@@ -27,12 +27,15 @@ import java.time.Instant
 import java.util.UUID
 
 sealed class RemoteCloudError {
-    data class Unauthorized(val message: String = "Google authorization expired.") : RemoteCloudError()
-    data class InsufficientDriveConsent(val message: String = "Google Drive permission was revoked or not granted.") : RemoteCloudError()
-    data class QuotaExceeded(val message: String = "Google Drive storage quota is full.") : RemoteCloudError()
-    data class NotFound(val message: String = "Cloud backup file was not found.") : RemoteCloudError()
-    data class NetworkOrTransient(val message: String) : RemoteCloudError()
-    data class Rejected(val message: String) : RemoteCloudError()
+    /** Every failure carries a human-readable reason; callers put it in the status line. */
+    abstract val message: String
+
+    data class Unauthorized(override val message: String = "Google authorization expired.") : RemoteCloudError()
+    data class InsufficientDriveConsent(override val message: String = "Google Drive permission was revoked or not granted.") : RemoteCloudError()
+    data class QuotaExceeded(override val message: String = "Google Drive storage quota is full.") : RemoteCloudError()
+    data class NotFound(override val message: String = "Cloud backup file was not found.") : RemoteCloudError()
+    data class NetworkOrTransient(override val message: String) : RemoteCloudError()
+    data class Rejected(override val message: String) : RemoteCloudError()
 }
 
 sealed class RemoteCloudResult<out T> {

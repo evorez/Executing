@@ -1,0 +1,112 @@
+name: Repo Gates
+
+# The Gradle workflow answers "does it compile, lint and pass its unit tests".
+# This workflow answers the other half: does the tree still hold the repo's own rules —
+# no hardcoded user-facing copy, no missing translations, no untraceable roadmap tick,
+# no clock/colour drift in the UI layer, no widget regression, no lost checkpoint.
+#
+# Pure Python on purpose: it runs in minutes, needs no JDK, and fails on the same
+# evidence the local runs are judged by.
+
+on:
+  push:
+    branches:
+      - "main"
+      - "arena/**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repo-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  repo_gates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository (no credential persistence)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@0b93645e9fea7318ecaed2b359559ac225c90a2b # v5.3.0
+        with:
+          python-version: "3.12"
+
+      - name: Run the repo gates
+        run: |
+          mkdir -p gate-logs
+          failed=""
+
+          run_gate() {
+            name="$1"; shift
+            echo "::group::$name"
+            python3 "$@" 2>&1 | tee "gate-logs/${name}.log"
+            code=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            echo "$code" > "gate-logs/${name}.exit"
+            if [ "$code" -ne 0 ]; then
+              echo "::error title=Gate failed::$name (exit $code)"
+              failed="$failed $name"
+            fi
+            return 0
+          }
+
+          # Blocking gates: these must be green before anything ships.
+          run_gate preflight   scripts/preflight.py
+          run_gate resources   scripts/res_ref_check.py
+          run_gate strings     scripts/strings_audit.py
+          run_gate roadmap     scripts/roadmap_verify.py
+          run_gate v41-audit   scripts/v41_verify.py
+          run_gate widgets     scripts/widget_audit.py
+          run_gate checkpoint  scripts/test_checkpoint.py
+
+          # Advisory: the deep audit walks the whole tree (~3 min) and reports findings
+          # rather than policing a bar, so it never blocks the run.
+          echo "::group::deep-audit"
+          python3 scripts/audit.py 2>&1 | tee gate-logs/deep-audit.log
+          echo "${PIPESTATUS[0]}" > gate-logs/deep-audit.exit
+          echo "::endgroup::"
+
+          echo "BLOCKING_FAILURES=${failed:-none}" >> "$GITHUB_ENV"
+          if [ -n "$failed" ]; then
+            exit 1
+          fi
+
+      - name: Summarise gates
+        if: always()
+        run: |
+          {
+            echo "### Repo Gates"
+            echo
+            echo "| gate | exit | log lines |"
+            echo "| --- | --- | --- |"
+            for f in gate-logs/*.exit; do
+              [ -e "$f" ] || continue
+              gate=$(basename "$f" .exit)
+              code=$(cat "$f")
+              log="gate-logs/${gate}.log"
+              lines=$(wc -l < "$log" 2>/dev/null || echo 0)
+              if [ "$code" = "0" ]; then
+                echo "| ${gate} | pass | ${lines} |"
+              else
+                echo "| ${gate} | **exit ${code}** | ${lines} |"
+              fi
+            done
+            echo
+            echo "Blocking failures: \`${BLOCKING_FAILURES:-unknown}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload gate logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: repo-gate-logs
+          path: gate-logs/
+          retention-days: 7
+          if-no-files-found: warn

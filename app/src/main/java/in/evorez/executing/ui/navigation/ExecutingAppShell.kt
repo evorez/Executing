@@ -1130,7 +1130,6 @@ fun ExecutingAppShell(
                                         onSaveSchedule = { rule -> viewModel.saveFocusSchedule(rule) },
                                         onDeleteSchedule = { id -> viewModel.deleteFocusSchedule(id) },
                                         onSkipScheduleToday = { id -> viewModel.skipFocusScheduleToday(id) },
-                                        onSetAmbientSound = { sound, vol -> viewModel.setFocusAmbientSound(sound, vol) },
                                         onShowToast = { msg ->
                                             android.widget.Toast.makeText(ctx, msg, android.widget.Toast.LENGTH_SHORT).show()
                                         }

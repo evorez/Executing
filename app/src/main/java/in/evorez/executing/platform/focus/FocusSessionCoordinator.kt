@@ -228,8 +228,6 @@ object FocusSessionCoordinator {
                 activeFocusLabel = label,
                 activeFocusProfileId = effectiveProfile.id,
                 activeFocusBlockerMode = effectiveProfile.blockerMode.name,
-                activeFocusAmbientSound = effectiveProfile.ambientSound.name,
-                activeFocusAmbientVolume = effectiveProfile.ambientVolume,
                 activeFocusCyclesTotal = effectiveProfile.cyclesBeforeLongBreak.coerceIn(1, 8),
                 activeFocusAutoStartBreak = effectiveProfile.autoStartBreaks,
                 activeFocusAutoStartNext = effectiveProfile.autoStartNextSession
@@ -317,8 +315,6 @@ object FocusSessionCoordinator {
                 activeFocusPlannedSeconds = plannedSec,
                 activeFocusProfileId = activeProfile.id,
                 activeFocusBlockerMode = activeProfile.blockerMode.name,
-                activeFocusAmbientSound = activeProfile.ambientSound.name,
-                activeFocusAmbientVolume = activeProfile.ambientVolume,
                 activeFocusCyclesTotal = activeProfile.cyclesBeforeLongBreak.coerceIn(1, 8),
                 activeFocusAutoStartBreak = activeProfile.autoStartBreaks,
                 activeFocusAutoStartNext = activeProfile.autoStartNextSession,

@@ -231,7 +231,7 @@ data class AppSettings(
     val dayClosingCompletedDateIso: String = "",
     val lastCreditedFocusStartEpochMs: Long = 0L,
     val activeFocusSessionAnchorMs: Long = 0L,
-    // P1-B10.0.4: Executing Focus Engine, Profiles, Protection, Ambient Sound & Schedules
+    // P1-B10.0.4: Executing Focus Engine, Profiles, Protection & Schedules
     val activeFocusElapsedRealtimeMs: Long = 0L,
     val activeFocusProfileId: String = "deep_work",
     val activeFocusBlockerMode: String = "BALANCED",
@@ -239,14 +239,12 @@ data class AppSettings(
     val activeFocusCyclesTotal: Int = 4,
     val activeFocusAutoStartBreak: Boolean = true,
     val activeFocusAutoStartNext: Boolean = false,
-    val activeFocusAmbientSound: String = "NONE",
-    val activeFocusAmbientVolume: Float = 0.45f,
     val focusProfilesJson: String = "",
     val focusSchedulesJson: String = "",
     val focusInterruptionsJson: String = "",
     val focusOnboardingCompleted: Boolean = false,
     val focusShowInNavbar: Boolean = true,
-    val focusAccessibilityGuardEnabled: Boolean = false,
+    val focusShieldOverlayEnabled: Boolean = false,
     val focusShortFormGuardEnabled: Boolean = false,
     val focusIntentionalDelaySeconds: Int = 5,
     val focusIntentionalAllowMinutes: Int = 10,
@@ -627,14 +625,13 @@ class PreferencesRepository(private val context: Context) {
         val AF_CYCLES_TOTAL = intPreferencesKey("af_cycles_total")
         val AF_AUTO_BREAK = booleanPreferencesKey("af_auto_break")
         val AF_AUTO_NEXT = booleanPreferencesKey("af_auto_next")
-        val AF_AMBIENT_SOUND = stringPreferencesKey("af_ambient_sound")
-        val AF_AMBIENT_VOLUME = floatPreferencesKey("af_ambient_volume")
         val FOCUS_PROFILES_JSON = stringPreferencesKey("focus_profiles_json")
         val FOCUS_SCHEDULES_JSON = stringPreferencesKey("focus_schedules_json")
         val FOCUS_INTERRUPTIONS_JSON = stringPreferencesKey("focus_interruptions_json")
         val FOCUS_ONBOARDING_COMPLETED = booleanPreferencesKey("focus_onboarding_completed")
         val FOCUS_SHOW_IN_NAVBAR = booleanPreferencesKey("focus_show_in_navbar")
-        val FOCUS_A11Y_GUARD = booleanPreferencesKey("focus_a11y_guard")
+        // Stored key kept as-is so an existing toggle survives the Accessibility → overlay rename.
+        val FOCUS_SHIELD_OVERLAY = booleanPreferencesKey("focus_a11y_guard")
         val FOCUS_SHORT_FORM_GUARD = booleanPreferencesKey("focus_short_form_guard")
         val FOCUS_INTENTIONAL_DELAY_SEC = intPreferencesKey("focus_intentional_delay_sec")
         val FOCUS_INTENTIONAL_ALLOW_MIN = intPreferencesKey("focus_intentional_allow_min")
@@ -935,14 +932,12 @@ class PreferencesRepository(private val context: Context) {
         activeFocusCyclesTotal = prefInt(p, Keys.AF_CYCLES_TOTAL, 4).coerceIn(1, 8),
         activeFocusAutoStartBreak = prefBool(p, Keys.AF_AUTO_BREAK, true),
         activeFocusAutoStartNext = prefBool(p, Keys.AF_AUTO_NEXT, false),
-        activeFocusAmbientSound = prefNonBlankStr(p, Keys.AF_AMBIENT_SOUND, "NONE"),
-        activeFocusAmbientVolume = prefFloat(p, Keys.AF_AMBIENT_VOLUME, 0.45f).coerceIn(0f, 1f),
         focusProfilesJson = prefStr(p, Keys.FOCUS_PROFILES_JSON),
         focusSchedulesJson = prefStr(p, Keys.FOCUS_SCHEDULES_JSON),
         focusInterruptionsJson = prefStr(p, Keys.FOCUS_INTERRUPTIONS_JSON),
         focusOnboardingCompleted = prefBool(p, Keys.FOCUS_ONBOARDING_COMPLETED, false),
         focusShowInNavbar = prefBool(p, Keys.FOCUS_SHOW_IN_NAVBAR, true),
-        focusAccessibilityGuardEnabled = prefBool(p, Keys.FOCUS_A11Y_GUARD, false),
+        focusShieldOverlayEnabled = prefBool(p, Keys.FOCUS_SHIELD_OVERLAY, false),
         focusShortFormGuardEnabled = prefBool(p, Keys.FOCUS_SHORT_FORM_GUARD, false),
         focusIntentionalDelaySeconds = prefInt(p, Keys.FOCUS_INTENTIONAL_DELAY_SEC, 5).coerceIn(0, 30),
         focusIntentionalAllowMinutes = prefInt(p, Keys.FOCUS_INTENTIONAL_ALLOW_MIN, 10).coerceIn(1, 60),
@@ -1316,14 +1311,12 @@ class PreferencesRepository(private val context: Context) {
         p[Keys.AF_CYCLES_TOTAL] = s.activeFocusCyclesTotal.coerceIn(1, 8)
         p[Keys.AF_AUTO_BREAK] = s.activeFocusAutoStartBreak
         p[Keys.AF_AUTO_NEXT] = s.activeFocusAutoStartNext
-        p[Keys.AF_AMBIENT_SOUND] = s.activeFocusAmbientSound
-        p[Keys.AF_AMBIENT_VOLUME] = s.activeFocusAmbientVolume.coerceIn(0f, 1f)
         p[Keys.FOCUS_PROFILES_JSON] = s.focusProfilesJson
         p[Keys.FOCUS_SCHEDULES_JSON] = s.focusSchedulesJson
         p[Keys.FOCUS_INTERRUPTIONS_JSON] = s.focusInterruptionsJson
         p[Keys.FOCUS_ONBOARDING_COMPLETED] = s.focusOnboardingCompleted
         p[Keys.FOCUS_SHOW_IN_NAVBAR] = s.focusShowInNavbar
-        p[Keys.FOCUS_A11Y_GUARD] = s.focusAccessibilityGuardEnabled
+        p[Keys.FOCUS_SHIELD_OVERLAY] = s.focusShieldOverlayEnabled
         p[Keys.FOCUS_SHORT_FORM_GUARD] = s.focusShortFormGuardEnabled
         p[Keys.FOCUS_INTENTIONAL_DELAY_SEC] = s.focusIntentionalDelaySeconds.coerceIn(0, 30)
         p[Keys.FOCUS_INTENTIONAL_ALLOW_MIN] = s.focusIntentionalAllowMinutes.coerceIn(1, 60)

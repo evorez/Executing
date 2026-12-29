@@ -555,27 +555,29 @@ class Phase11PortableBackupRecoveryTest {
             iterations = testIterations
         ).toByteArray(Charsets.UTF_8)
 
-        // Write 6 verified encrypted backups -> keeps latest 5 app-managed + 1 unrelated file (total 6)
+        // Write 6 verified encrypted backups -> keeps the latest 3 app-managed + 1 unrelated file
         for (i in 0 until 6) {
             val res = CloudBackupWriter.writeBackupSafely(storage, treeUri, encryptedPayload, nowMillis = 1_797_000_000_000L + i * 60_000L)
             assertThat(res).isInstanceOf(CloudWriteOutcome.Success::class.java)
             assertThat((res as CloudWriteOutcome.Success).displayName).endsWith(".execbak")
         }
         assertThat(docs.containsKey(unrelatedUri)).isTrue()
-        assertThat(docs.values.count { CloudBackupWriter.isAppManagedVersionedBackupName(it.first) }).isEqualTo(5)
+        assertThat(docs.values.count { CloudBackupWriter.isAppManagedVersionedBackupName(it.first) }).isEqualTo(3)
 
         // Failed post-write verification deletes broken new file without pruning or deleting valid backups
         corruptNextWrite = true
         val failed = CloudBackupWriter.writeBackupSafely(storage, treeUri, encryptedPayload, nowMillis = 1_797_001_000_000L)
         assertThat(failed).isInstanceOf(CloudWriteOutcome.Failure::class.java)
         assertThat(docs.containsKey(unrelatedUri)).isTrue()
-        assertThat(docs.values.count { CloudBackupWriter.isAppManagedVersionedBackupName(it.first) }).isEqualTo(5)
+        assertThat(docs.values.count { CloudBackupWriter.isAppManagedVersionedBackupName(it.first) }).isEqualTo(3)
     }
 
     @Test
     fun `password strength advisor evaluates weak vs strong passwords and large backup roundtrips cleanly`() = runTest {
         assertThat(PasswordStrengthAdvisor.evaluate("12345".toCharArray()).tier).isEqualTo(PasswordStrengthTier.WEAK)
-        assertThat(PasswordStrengthAdvisor.evaluate("12345".toCharArray()).meetsMinimum).isFalse()
+        // Weak is advice, never a block: "12345" is accepted like any other non-empty password.
+        assertThat(PasswordStrengthAdvisor.evaluate("12345".toCharArray()).meetsMinimum).isTrue()
+        assertThat(PasswordStrengthAdvisor.acceptsForBackup("12345".toCharArray())).isTrue()
         assertThat(PasswordStrengthAdvisor.evaluate("Executing!Strong#2026".toCharArray()).tier).isEqualTo(PasswordStrengthTier.VERY_STRONG)
 
         // ~600 KB journal dataset encrypted/decrypted smoothly

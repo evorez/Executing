@@ -81,6 +81,8 @@ import `in`.evorez.executing.platform.security.SelectiveCryptoEngine
 import `in`.evorez.executing.platform.security.SelectiveMasterKeyProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -727,6 +729,11 @@ class P21GoogleAuthAndCloudBackupTest {
     @Test
     fun `18 encrypted Mode B duplicate detection skips unchanged payloads without losing encryption randomness`() = runTest {
         val acct = "acct_mode_b_dedupe"
+        // The DataStore is application-scoped and shared by every test in this class, so the cloud
+        // metadata left by the previous test depends on execution order — which differs between the
+        // debug and release variants. Start from a clean cloud state so this test proves dedupe for
+        // a fresh account on its own evidence, not on whatever ran before it.
+        prefs.update { it.copy(cloudAccountV1 = CloudAccountExtensionSettings()) }
         db.habitDao().insert(HabitEntity(id = 1L, name = "Read 20 pages", startDateIso = "2026-12-11"))
         val first = CloudBackupCoordinator.performBackup(
             db = db,
@@ -822,12 +829,15 @@ class P21GoogleAuthAndCloudBackupTest {
             "android.permission.CAMERA",
             "android.permission.READ_CONTACTS",
             "android.permission.ACCESS_FINE_LOCATION",
-            "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.BIND_VPN_SERVICE",
             "android.permission.WRITE_SETTINGS"
         ).forEach { forbidden ->
             assertThat(manifest).doesNotContain(forbidden)
         }
+        // SYSTEM_ALERT_WINDOW is declared for the opt-in Focus Shield overlay, which cannot read
+        // the screen; the screen-reading Accessibility route is what must never appear.
+        assertThat(manifest).doesNotContain("BIND_ACCESSIBILITY_SERVICE")
+        assertThat(manifest).doesNotContain("android.accessibilityservice")
 
         val libsToml = File(root, "gradle/libs.versions.toml").readText()
         val buildGradle = File(root, "app/build.gradle.kts").readText()
@@ -992,7 +1002,9 @@ class P21GoogleAuthAndCloudBackupTest {
             assertThat(snap.cloudAccountV1.autoCloudBackupEnabled).isFalse()
             assertThat(db.habitDao().getAllHabits()).hasSize(1)
         } finally {
-            scope.cancel()
+            // Join, not just cancel: a coroutine still running when @After closes the database
+            // throws inside the test scope and is reported against whatever test starts next.
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -1029,7 +1041,9 @@ class P21GoogleAuthAndCloudBackupTest {
             assertThat(controller.uiState.value.errorMessage).contains("instead of alice@example.com")
             assertThat(db.habitDao().getAllHabits()).hasSize(1)
         } finally {
-            scope.cancel()
+            // Join, not just cancel: a coroutine still running when @After closes the database
+            // throws inside the test scope and is reported against whatever test starts next.
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -1112,7 +1126,9 @@ class P21GoogleAuthAndCloudBackupTest {
             assertThat(restoredSettings.cloudAccountV1.unattendedPasswordConsentGranted).isFalse()
             assertThat(controller.uiState.value.pendingPostAuthNavigation).isEqualTo(StartupDestination.HOME)
         } finally {
-            scope.cancel()
+            // Join, not just cancel: a coroutine still running when @After closes the database
+            // throws inside the test scope and is reported against whatever test starts next.
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -1178,7 +1194,9 @@ class P21GoogleAuthAndCloudBackupTest {
             assertThat(db.habitDao().getAllHabits().map { it.name }).containsExactly("Local Pre-Auth Habit")
             assertThat(remote.files.size).isAtLeast(2)
         } finally {
-            scope.cancel()
+            // Join, not just cancel: a coroutine still running when @After closes the database
+            // throws inside the test scope and is reported against whatever test starts next.
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -1474,7 +1492,9 @@ class P21GoogleAuthAndCloudBackupTest {
             assertThat(controller.uiState.value.lastDiagnostic?.code)
                 .isEqualTo(`in`.evorez.executing.data.cloud.AuthDiagnosticCode.USER_CANCELLED)
         } finally {
-            scope.cancel()
+            // Join, not just cancel: a coroutine still running when @After closes the database
+            // throws inside the test scope and is reported against whatever test starts next.
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 
@@ -1541,7 +1561,9 @@ class P21GoogleAuthAndCloudBackupTest {
             awaitUntil { !prefs.getSnapshot().cloudAccountV1.isSignedIn && !controller.uiState.value.isBusy }
             assertThat(CloudBackupCredentialStore.hasWrappedPassword(context, alice.accountKey)).isFalse()
         } finally {
-            scope.cancel()
+            // Join, not just cancel: a coroutine still running when @After closes the database
+            // throws inside the test scope and is reported against whatever test starts next.
+            scope.coroutineContext[Job]?.cancelAndJoin()
         }
     }
 

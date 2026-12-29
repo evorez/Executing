@@ -19,7 +19,9 @@ object ProfileAvatarDownloader {
     fun avatarDir(context: Context): File = File(context.noBackupFilesDir, AVATAR_DIR_NAME)
 
     fun isAllowedAvatarHost(rawUrl: String): Boolean {
+        // swallow-ok: URL validation: an unparseable URL must return false (not allowed), which it does on the next line
         val host = runCatching { URL(rawUrl).host.lowercase() }.getOrNull() ?: return false
+        // swallow-ok: same validation path; false is the correct answer for a malformed URL
         val protocol = runCatching { URL(rawUrl).protocol.lowercase() }.getOrNull() ?: return false
         if (protocol != "https") return false
         return host == "lh3.googleusercontent.com" ||

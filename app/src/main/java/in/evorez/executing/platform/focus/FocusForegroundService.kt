@@ -1,5 +1,7 @@
 package `in`.evorez.executing.platform.focus
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
@@ -19,7 +21,6 @@ import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.PreferencesRepository
 import `in`.evorez.executing.domain.engine.FocusStoreCodec
 import `in`.evorez.executing.domain.engine.FocusTimerEngine
-import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusInterventionKind
 import `in`.evorez.executing.domain.model.FocusModeType
 import `in`.evorez.executing.domain.model.FocusProtectionReadiness
@@ -36,13 +37,13 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
- * Keeps the Focus Mode chronometer notification, offline ambient audio playback, Quick Settings
- * tile sync, and optional UsageStats distraction guard updated accurately using persisted
- * monotonic + wall-clock timestamps.
+ * Keeps the Focus Mode chronometer notification, Quick Settings tile sync and the UsageStats
+ * distraction guard updated accurately using persisted monotonic + wall-clock timestamps.
+ * (Ambient audio playback was removed with the feature itself.)
  */
 class FocusForegroundService : Service() {
 
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + BackgroundWork.exceptionHandler)
     private var settingsJob: Job? = null
     private var monitorJob: Job? = null
 
@@ -91,6 +92,11 @@ class FocusForegroundService : Service() {
         startMonitor()
         FocusTileService.requestRefresh(this)
         return START_STICKY
+    }
+
+    /** Lockscreen buttons re-enter the service through exactly the same actions as the notification. */
+    private fun dispatchSessionAction(action: String) {
+        startService(buildActionIntent(this, action))
     }
 
     private fun handlePauseAction() {
@@ -176,14 +182,33 @@ class FocusForegroundService : Service() {
                 }
 
                 updateNotificationIfNeeded(s)
+                // Lockscreen / headset controls. Attached here, inside the running-session loop, so a
+                // media session can never outlive the Focus session it belongs to.
+                FocusMediaSession.attach(
+                    context = applicationContext,
+                    label = s.activeFocusLabel.ifBlank { "Focus session" },
+                    remainingMillis = runCatching<Long?> {
+                        if (mode == FocusModeType.STOPWATCH) null
+                        else {
+                            FocusTimerEngine.computeRemainingSeconds(
+                                mode = mode,
+                                plannedSeconds = s.activeFocusPlannedSeconds,
+                                elapsedMillis = elapsedNowMs
+                            ) * 1_000L
+                        }
+                    }.getOrNull(),
+                    isPaused = false,
+                    onPause = { dispatchSessionAction(ACTION_PAUSE) },
+                    onEnd = { dispatchSessionAction(ACTION_END) }
+                )
 
-                // UsageStats reminder-only fallback when Accessibility Guard is off:
-                // Never poll while screen is off, and never bypass Android background activity launch restrictions.
+                // Primary distraction guard (owner decision 2026-12-24: the Accessibility service is
+                // gone). Usage Access tells us the foreground app; "Display over other apps" lets the
+                // Shield overlay cover it. Never poll while the screen is off.
                 val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                 val interactive = pm?.isInteractive ?: true
                 if (interactive &&
                     s.focusProtectionEnabled &&
-                    !FocusCapabilities.isAccessibilityServiceEnabled(applicationContext) &&
                     FocusCapabilities.hasUsageStatsPermission(applicationContext)
                 ) {
                     val profile = FocusProtectionRuntime.activeProfileFor(s)
@@ -205,12 +230,14 @@ class FocusForegroundService : Service() {
                                 prefsRepo.update { cur ->
                                     cur.copy(focusInterruptionsJson = FocusStoreCodec.appendInterruption(cur.focusInterruptionsJson, ev))
                                 }
-                                // Compliant user-visible notification intervention (does not attempt background startActivity)
+                                // Overlay granted: the Shield may take the screen. Otherwise stay with the
+                                // compliant notification and never attempt a background activity start.
                                 FocusProtectionRuntime.dispatchIntervention(
                                     context = applicationContext,
                                     settings = s,
                                     decision = decision,
-                                    allowShieldActivityLaunch = false
+                                    allowShieldActivityLaunch =
+                                        FocusCapabilities.isShieldOverlayGranted(applicationContext)
                                 )
                             }
                         }
@@ -363,6 +390,7 @@ class FocusForegroundService : Service() {
     private fun stopTickerAndSelf() {
         settingsJob?.cancel()
         monitorJob?.cancel()
+        FocusMediaSession.release()
         FocusTileService.requestRefresh(applicationContext)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -374,6 +402,16 @@ class FocusForegroundService : Service() {
     }
 
     companion object {
+
+        /**
+         * The one place a Focus action intent is built. The notification, the lockscreen session and
+         * the Quick Settings tile all re-enter the service through it, so a button cannot drift.
+         */
+        fun buildActionIntent(context: Context, action: String): Intent {
+            val intent: Intent = Intent(context, FocusForegroundService::class.java)
+            intent.action = action
+            return intent
+        }
         const val NOTIFICATION_ID = 9001
         const val ACTION_START = "in.evorez.executing.FOCUS_START"
         const val ACTION_STOP = "in.evorez.executing.FOCUS_STOP"

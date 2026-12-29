@@ -46,7 +46,7 @@ object LegacyDataImporter {
         if (AccountWorkspace.legacyDecision(context, accountKey) != null) return false
         if (!AccountWorkspace.hasLegacyDatabaseFile(context)) return false
         return runCatching { countLegacyRows(context) > 0 }.getOrElse {
-            Log.w(TAG, "shouldOfferImport: unable to inspect legacy database", it)
+            Log.w(TAG, "shouldOfferImport: unable to read legacy database", it)
             false
         }
     }
@@ -222,6 +222,13 @@ object LegacyDataImporter {
 
     /** Kept for callers that want a plain SQLite handle (diagnostics only). */
     internal fun rawHandle(context: Context, name: String): SQLiteDatabase? =
-        runCatching { SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READONLY) }
-            .getOrNull()
+        try {
+            SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READONLY)
+        } catch (err: Exception) {
+            `in`.evorez.executing.data.backup.BackupDiagnostics.record(
+                `in`.evorez.executing.data.backup.BackupDiagnostics.CODE_LEGACY_HANDLE_UNAVAILABLE,
+                "read-only handle for $name unavailable (${err.message ?: err::class.java.simpleName})"
+            )
+            null
+        }
 }

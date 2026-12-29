@@ -1,5 +1,7 @@
 package `in`.evorez.executing.data.cloud
 
+import `in`.evorez.executing.core.AppLog
+
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -15,6 +17,8 @@ import `in`.evorez.executing.domain.model.CloudBackupEncryptionMode
 import java.util.concurrent.TimeUnit
 
 object CloudBackupScheduler {
+
+    private const val TAG = "CloudBackupScheduler"
 
     private const val DEBOUNCE_DELAY_SECONDS = 60L
     private const val DAILY_INTERVAL_HOURS = 24L
@@ -52,7 +56,13 @@ object CloudBackupScheduler {
     fun reconcileSchedule(context: Context, settings: AppSettings) {
         val cloud = settings.cloudAccountV1
         val accountKey = cloud.signedInAccountKey.trim()
-        val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
+        // swallow-ok: the null branch logs 'automatic cloud backup is NOT scheduled' and returns
+        val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: run {
+            // Without WorkManager there is no schedule at all: the toggle would stay on and
+            // nothing would ever run. That has to be visible in logcat, not inferred later.
+            AppLog.warn(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
+            return
+        }
         if (accountKey.isBlank() || !isEligibleForAutoBackup(settings) || !cloud.dailyScheduleEnabled) {
             if (accountKey.isNotBlank()) {
                 wm.cancelUniqueWork(dailyWorkName(accountKey))
@@ -92,7 +102,13 @@ object CloudBackupScheduler {
         val cloud = settings.cloudAccountV1
         val accountKey = cloud.signedInAccountKey.trim()
         if (accountKey.isBlank()) return
-        val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
+        // swallow-ok: callers log the failure before returning (see reconcile/ensure schedule)
+        val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: run {
+            // Without WorkManager there is no schedule at all: the toggle would stay on and
+            // nothing would ever run. That has to be visible in logcat, not inferred later.
+            AppLog.warn(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
+            return
+        }
 
         val input = Data.Builder()
             .putString(CloudBackupWorker.KEY_ACCOUNT_KEY, accountKey)
@@ -117,7 +133,13 @@ object CloudBackupScheduler {
     fun cancelAllForAccount(context: Context, accountKey: String) {
         val clean = accountKey.trim()
         if (clean.isBlank()) return
-        val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: return
+        // swallow-ok: the null branch logs that automatic cloud backup is not scheduled and returns
+        val wm = runCatching { WorkManager.getInstance(context) }.getOrNull() ?: run {
+            // Without WorkManager there is no schedule at all: the toggle would stay on and
+            // nothing would ever run. That has to be visible in logcat, not inferred later.
+            AppLog.warn(TAG, "WorkManager unavailable - automatic cloud backup is NOT scheduled")
+            return
+        }
         wm.cancelAllWorkByTag(accountTag(clean))
         wm.cancelUniqueWork(dailyWorkName(clean))
         wm.cancelUniqueWork(debouncedWorkName(clean))

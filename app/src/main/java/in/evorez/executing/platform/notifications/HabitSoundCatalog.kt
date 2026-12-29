@@ -133,6 +133,24 @@ object HabitSoundCatalog {
         return "${NotificationChannels.DYNAMIC_HABIT_SOUND_PREFIX}$hex"
     }
 
+    /**
+     * Waveform used when a habit's vibration toggle is on — in the alternating
+     * "off, on, off, on…" form `NotificationChannel.setVibrationPattern` expects, in milliseconds.
+     *
+     * Three shapes are picked deterministically from the sound token, so two habits with different
+     * sounds do not buzz identically while the same habit always buzzes the same way across
+     * reinstalls. Every shape stays well under a second and a half: a reminder is a nudge, not an alarm.
+     */
+    fun vibrationPatternFor(token: String): LongArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(token.trim().toByteArray(Charsets.UTF_8))
+        return when ((digest.first().toInt() and 0xFF) % 3) {
+            0 -> longArrayOf(0, 180, 120, 180)
+            1 -> longArrayOf(0, 320)
+            else -> longArrayOf(0, 120, 90, 120, 90, 220)
+        }
+    }
+
     fun defaultChannelId(vibrate: Boolean): String =
         if (vibrate) NotificationChannels.HABITS_CHANNEL_ID
         else NotificationChannels.HABITS_NO_VIBRATE_CHANNEL_ID
@@ -189,6 +207,7 @@ object HabitSoundCatalog {
             description = "Dedicated notification channel for task reminders using $soundLabel"
             setSound(uri, NotificationChannels.notificationAudioAttributes())
             enableVibration(vibrate)
+            if (vibrate) setVibrationPattern(vibrationPatternFor(trimmed))
         }
         runCatching { nm.createNotificationChannel(ch) }
         return if (nm.getNotificationChannel(channelId) != null) channelId else defaultChannelId(vibrate)

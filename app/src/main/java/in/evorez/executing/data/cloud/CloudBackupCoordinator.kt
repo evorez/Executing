@@ -1,6 +1,7 @@
 package `in`.evorez.executing.data.cloud
 
 import android.content.Context
+import `in`.evorez.executing.R
 import android.os.Build
 import `in`.evorez.executing.data.backup.BackupInputFormat
 import `in`.evorez.executing.data.backup.BackupManager
@@ -172,7 +173,7 @@ object CloudBackupCoordinator {
                             lastCloudBackupModeUsed = mode.name,
                             lastCloudBackupVoiceIncluded = includeVoiceAudio,
                             lastCloudStatus = CloudBackupSyncStatus.SYNCED.name,
-                            lastCloudStatusMessage = "Already backed up to Google Drive."
+                            lastCloudStatusMessage = statusText(context, R.string.cloud_msg_already_backed_up)
                         ).withGenerations(existingRemote)
                     )
                 }
@@ -273,7 +274,7 @@ object CloudBackupCoordinator {
                     lastCloudBackupModeUsed = mode.name,
                     lastCloudBackupVoiceIncluded = includeVoiceAudio,
                     lastCloudStatus = CloudBackupSyncStatus.SYNCED.name,
-                    lastCloudStatusMessage = "Backed up securely to Google Drive."
+                    lastCloudStatusMessage = statusText(context, R.string.cloud_msg_backed_up_securely)
                 ).withGenerations(retained)
             )
         }
@@ -371,7 +372,7 @@ object CloudBackupCoordinator {
                 passwordChars.fill('\u0000')
                 return res.fold(
                     onSuccess = { preview ->
-                        markRestoreCompleted(prefs, generation, preview)
+                        markRestoreCompleted(prefs, generation, preview, context)
                         CloudRestoreOutcome.Success(preview)
                     },
                     onFailure = { err ->
@@ -395,7 +396,7 @@ object CloudBackupCoordinator {
                 )
                 return res.fold(
                     onSuccess = { preview ->
-                        markRestoreCompleted(prefs, generation, preview)
+                        markRestoreCompleted(prefs, generation, preview, context)
                         CloudRestoreOutcome.Success(preview)
                     },
                     onFailure = { err ->
@@ -415,7 +416,8 @@ object CloudBackupCoordinator {
         prefs: PreferencesRepository,
         remoteStorage: CloudBackupRemoteStorage,
         accessToken: String,
-        accountKey: String
+        accountKey: String,
+        context: Context? = null
     ): RemoteCloudResult<Int> = cloudSyncMutex.withLock {
         val listRes = remoteStorage.listBackups(accessToken, accountKey)
         val files = when (listRes) {
@@ -437,7 +439,7 @@ object CloudBackupCoordinator {
                     lastCloudBackupFileId = "",
                     lastCloudBackupPayloadDigest = "",
                     lastCloudStatus = CloudBackupSyncStatus.IDLE.name,
-                    lastCloudStatusMessage = "Cloud backups deleted from Google Drive."
+                    lastCloudStatusMessage = statusText(context, R.string.cloud_msg_cloud_backups_deleted)
                 ).withGenerations(emptyList())
             )
         }
@@ -447,7 +449,8 @@ object CloudBackupCoordinator {
     private suspend fun markRestoreCompleted(
         prefs: PreferencesRepository,
         generation: CloudBackupGenerationSummary,
-        preview: BackupPreview
+        preview: BackupPreview,
+        context: Context?
     ) {
         val isPasswordEncrypted = generation.encryptionMode == CloudBackupEncryptionMode.PASSWORD_ENCRYPTED
         prefs.update { cur ->
@@ -466,7 +469,12 @@ object CloudBackupCoordinator {
                     lastCloudBackupPayloadDigest = "",
                     lastCloudBackupModeUsed = generation.encryptionMode.name,
                     lastCloudStatus = CloudBackupSyncStatus.SYNCED.name,
-                    lastCloudStatusMessage = "Restored ${preview.habitCount} habits & ${preview.journalCount} journal entries."
+                    lastCloudStatusMessage = statusText(
+                        context,
+                        R.string.cloud_msg_restored_summary_short,
+                        preview.habitCount,
+                        preview.journalCount
+                    )
                 )
             )
         }
@@ -487,4 +495,11 @@ object CloudBackupCoordinator {
 
     fun md5Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("MD5").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /**
+     * Resolves a status string from resources. The coordinator is also driven from JVM tests that
+     * pass no Context; there the text is simply not produced instead of a hardcoded English copy.
+     */
+    private fun statusText(context: Context?, resId: Int, vararg args: Any): String =
+        context?.getString(resId, *args).orEmpty()
 }

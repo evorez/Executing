@@ -146,6 +146,10 @@ jobs:
           lint_breakdown = ", ".join(f"{k}:{v}" for k, v in sorted(lint_by_id.items(), key=lambda x: (-x[1], x[0])))
           sec_suites = [c for c in dbg_classes if any(k in c[0] for k in ("Phase8", "Phase9", "Phase10", "Phase11"))]
           sec_lines = "\n".join(f"  - `{n}`: {t} tests, {f} failed, {s} skipped" for n, t, f, s in sec_suites)
+          # The data-safety gates added this cycle — print them even when green, so "they ran"
+          # is a fact in the summary rather than an inference from a total.
+          gate_suites = [c for c in dbg_classes if any(k in c[0] for k in ("CrossAccountLeakage", "DatabaseConcurrency", "CloudFailurePolicy"))]
+          gate_lines = "\n".join(f"  - `{n}`: {t} tests, {f} failed, {s} skipped" for n, t, f, s in gate_suites) or "  - (none found — the gate classes did not run)"
 
           bench_lines = []
           if os.path.exists("gradle_unit_tests.log"):
@@ -159,6 +163,7 @@ jobs:
               f"- `testDebugUnitTest`: **{dbg_t - dbg_f - dbg_s}/{dbg_t}** passed (**{dbg_f}** failed, **{dbg_s}** skipped)\n"
               f"- `testReleaseUnitTest`: **{rel_t - rel_f - rel_s}/{rel_t}** passed (**{rel_f}** failed, **{rel_s}** skipped)\n"
               f"- Security Test Suites (Debug):\n{sec_lines}\n"
+              f"- Data-safety gates (Debug):\n{gate_lines}\n"
               f"- `lintRelease`: **{lint_errors}** errors/fatal, **{lint_warnings}** warnings ({lint_breakdown})\n"
               f"- Benchmarks: `{'; '.join(bench_lines) or 'not logged'}`\n"
               + (f"\n#### Test Failures:\n```\n{fail_text[:10000]}\n```\n" if fail_text else "")
@@ -182,7 +187,8 @@ jobs:
               "output": {
                   "title": f"Debug {dbg_t - dbg_f - dbg_s}/{dbg_t} | Release {rel_t - rel_f - rel_s}/{rel_t} | Lint {lint_warnings}W/{lint_errors}E",
                   "summary": summary[:60000],
-                  "text": ("\n".join(tail_lines) or "no gradle logs")[:60000]
+                  "text": ((("=== every failing test ===\n" + "\n".join(dbg_fails + rel_fails) + "\n\n") if (dbg_fails or rel_fails) else "") +
+                           ("\n".join(tail_lines) or "no gradle logs"))[:60000]
               }
           }
           print(f"::notice title=H3 Summary::{body['output']['title']} | Benchmarks={'; '.join(bench_lines) or 'none'}")

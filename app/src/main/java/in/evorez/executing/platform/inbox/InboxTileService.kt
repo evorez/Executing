@@ -1,5 +1,7 @@
 package `in`.evorez.executing.platform.inbox
 
+import `in`.evorez.executing.core.BackgroundWork
+
 import `in`.evorez.executing.data.workspace.SessionWorkspaceBinder
 import android.annotation.SuppressLint
 import android.app.PendingIntent
@@ -24,7 +26,7 @@ import kotlinx.coroutines.launch
  */
 class InboxTileService : TileService() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + BackgroundWork.exceptionHandler)
 
     override fun onTileAdded() {
         super.onTileAdded()

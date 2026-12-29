@@ -67,29 +67,26 @@ object FocusCapabilities {
     fun hasOverlayPermission(context: Context): Boolean =
         runCatching { Settings.canDrawOverlays(context) }.getOrDefault(false)
 
-    fun isAccessibilityServiceEnabled(context: Context): Boolean {
-        val expected = ComponentName(context, FocusAccessibilityGuardService::class.java).flattenToString()
-        val enabled = runCatching {
-            Settings.Secure.getString(
-                context.contentResolver,
-                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-            )
-        }.getOrNull().orEmpty()
-        return enabled.split(':').any { it.equals(expected, ignoreCase = true) }
-    }
+    /**
+     * The Focus Shield is an overlay window ("Display over other apps"), not an Accessibility
+     * service. Owner decision 2026-12-24: the Accessibility grant is removed outright — it is the
+     * most invasive permission on Android and breaks banking apps once granted.
+     *
+     * Capability trade-off, stated honestly: an overlay can cover a distracting app and offer the
+     * way back, but the OS does not let a normal app force-close another app's process.
+     */
+    fun isShieldOverlayGranted(context: Context): Boolean = hasOverlayPermission(context)
 
     fun snapshot(
         context: Context,
-        shortFormOptIn: Boolean,
+        @Suppress("UNUSED_PARAMETER") shortFormOptIn: Boolean,
         settings: AppSettings? = null
     ): FocusCapabilitySnapshot {
         val usage = hasUsageStatsPermission(context)
-        val overlay = hasOverlayPermission(context)
-        val a11y = isAccessibilityServiceEnabled(context)
+        val shield = hasOverlayPermission(context)
         val notif = NotificationChannels.hasNotificationPermission(context)
-        val supportsA11y = runCatching {
-            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).resolveActivity(context.packageManager) != null
-        }.getOrDefault(true)
+        // Overlay ("Display over other apps") exists on every supported API level (minSdk 26).
+        val supportsOverlayShield = true
         val supportsUsageStats = runCatching {
             context.getSystemService(Context.USAGE_STATS_SERVICE) != null
         }.getOrDefault(true)
@@ -104,59 +101,51 @@ object FocusCapabilities {
         val activeProfile = profiles.firstOrNull { it.id == settings?.activeFocusProfileId }
         val limits = settings?.let { FocusStoreCodec.decodeAppLimits(it.focusAppLimitsJson) }.orEmpty()
         val hasConfiguredRules = (activeProfile?.blockedPackages?.isNotEmpty() == true) ||
-            limits.any { it.enabled && !it.paused } ||
-            shortFormOptIn
-        val expectedA11yButMissing = settings?.focusAccessibilityGuardEnabled == true && !a11y
+            limits.any { it.enabled && !it.paused }
+        val expectedShieldButMissing = settings?.focusShieldOverlayEnabled == true && !shield
 
         val (readiness, reason) = when {
             !protectionEnabled -> FocusProtectionReadiness.DISABLED to
                 "Focus distraction protection is turned off by user."
-            !supportsA11y && !supportsUsageStats -> FocusProtectionReadiness.UNSUPPORTED to
-                "This device configuration does not expose Accessibility or Usage Access services."
-            expectedA11yButMissing && !usage -> FocusProtectionReadiness.INTERRUPTED to
-                "Accessibility Guard was turned off in Android Settings. Re-enable it to resume intervention."
-            expectedA11yButMissing && usage -> FocusProtectionReadiness.INTERRUPTED to
-                "Accessibility Guard is off; falling back to Usage Access reminder-only notifications."
-            a11y -> FocusProtectionReadiness.ACTIVE_PROTECTION to
-                "Accessibility Guard is active. Voluntary app pause & intentional opening interventions run locally."
+            !supportsUsageStats -> FocusProtectionReadiness.UNSUPPORTED to
+                "This device does not expose Usage Access, so foreground apps cannot be observed."
+            expectedShieldButMissing && !usage -> FocusProtectionReadiness.INTERRUPTED to
+                "Display over other apps was switched off. Grant it again to cover distracting apps."
+            expectedShieldButMissing && usage -> FocusProtectionReadiness.INTERRUPTED to
+                "Shield overlay is off; Usage Access reminder notifications are still running."
+            shield && usage -> FocusProtectionReadiness.ACTIVE_PROTECTION to
+                "Shield overlay is active. Distracting apps are covered with a way back to Focus."
             usage && notif -> FocusProtectionReadiness.REMINDER_ONLY to
-                "Usage Access alone cannot suspend apps natively or launch shields from background; compliant reminder notifications are active."
+                "Usage Access is granted but the overlay is not; you get reminder notifications only."
             usage && !notif -> FocusProtectionReadiness.PERMISSION_REQUIRED to
-                "Grant Notifications or enable Accessibility Guard so interventions can be shown."
+                "Grant Notifications or Display over other apps so interventions can be shown."
             hasConfiguredRules -> FocusProtectionReadiness.PERMISSION_REQUIRED to
-                "Grant Accessibility Guard (for intervention shield) or Usage Access + Notifications (for reminder-only mode)."
+                "Grant Usage Access + Display over other apps so the shield can work."
             else -> FocusProtectionReadiness.PERMISSION_REQUIRED to
                 "Optional permissions are not yet granted."
         }
 
         val blockerStatus = when {
-            !supportsA11y && !supportsUsageStats -> FocusCapabilityStatus.UNSUPPORTED
-            a11y -> FocusCapabilityStatus.ACTIVE
+            !supportsUsageStats -> FocusCapabilityStatus.UNSUPPORTED
+            shield -> FocusCapabilityStatus.ACTIVE
             else -> FocusCapabilityStatus.REQUIRES_PERMISSION
         }
-        val intentionalStatus = when {
-            !supportsA11y && !supportsUsageStats -> FocusCapabilityStatus.UNSUPPORTED
-            a11y -> FocusCapabilityStatus.ACTIVE
-            else -> FocusCapabilityStatus.REQUIRES_PERMISSION
-        }
-        val shortFormStatus = when {
-            !supportsA11y -> FocusCapabilityStatus.UNSUPPORTED
-            !a11y -> FocusCapabilityStatus.REQUIRES_PERMISSION
-            else -> FocusCapabilityStatus.EXPERIMENTAL
-        }
+        val intentionalStatus = blockerStatus
+        // Short-form (Reels/Shorts) detection needed the Accessibility view tree; both the grant and
+        // the feature are gone as of 2026-12-24.
+        val shortFormStatus = FocusCapabilityStatus.UNSUPPORTED
 
         return FocusCapabilitySnapshot(
             hasUsageStatsPermission = usage,
-            hasOverlayPermission = overlay,
-            isAccessibilityServiceEnabled = a11y,
+            hasOverlayPermission = shield,
+            isShieldOverlayGranted = shield,
             hasNotificationPermission = notif,
-            supportsAccessibility = supportsA11y,
+            supportsShieldOverlay = supportsOverlayShield,
             supportsUsageStats = supportsUsageStats,
             supportsQuickSettingsTile = supportsTile,
             appBlockerStatus = blockerStatus,
             intentionalOpeningStatus = intentionalStatus,
             shortFormFeedStatus = shortFormStatus,
-            websiteProtectionStatus = FocusCapabilityStatus.POLICY_BOUNDED,
             protectionReadiness = readiness,
             protectionReadinessReason = reason,
             canDisplayCompliantReminderNotification = notif
@@ -376,9 +365,8 @@ object FocusCapabilities {
         runCatching { context.startActivity(intent) }
     }
 
-    fun openAccessibilitySettings(context: Context) {
-        val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
+    fun openShieldOverlaySettings(context: Context) {
+        openOverlaySettings(context)
     }
 
     fun requestAddQuickSettingsTile(context: Context, onResult: (String) -> Unit) {

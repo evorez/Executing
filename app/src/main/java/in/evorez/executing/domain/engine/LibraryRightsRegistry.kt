@@ -29,7 +29,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2018",
             editionOrTranslationNote = "Original independent educational commentary and applied habit exercises (Avery / Penguin Random House, 2018); zero full-text or copyrighted prose reproduction.",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "power_of_habit",
@@ -38,7 +39,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2012",
             editionOrTranslationNote = "Original independent educational overview of cue-routine-reward habit loops (Random House, 2012); no copyrighted prose reproduced.",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "the_5_am_club",
@@ -47,7 +49,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2018",
             editionOrTranslationNote = "Original independent educational summary and critique of early-morning routine design (HarperCollins, 2018).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "make_your_bed",
@@ -56,7 +59,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2017",
             editionOrTranslationNote = "Original independent educational commentary on small daily wins, accountability, and resilience (Grand Central Publishing, 2017).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "cant_hurt_me",
@@ -65,7 +69,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2018",
             editionOrTranslationNote = "Original independent educational commentary on adversity, voluntary challenge, and mental resilience (Lioncrest Publishing, 2018).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "discipline_is_destiny",
@@ -74,7 +79,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2022",
             editionOrTranslationNote = "Original independent educational analysis of Stoic temperance and self-mastery (Portfolio / Penguin, 2022).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         // Category 2: PRODUCTIVITY AND FOCUS
         BookProvenanceRecord(
@@ -84,7 +90,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2016",
             editionOrTranslationNote = "Original independent educational analysis on focused cognition and distraction management (Grand Central Publishing, 2016).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "eat_that_frog",
@@ -93,7 +100,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2001",
             editionOrTranslationNote = "Original independent educational commentary on prioritization and anti-procrastination tactics (Berrett-Koehler, 2001 / 3rd ed. 2017).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "the_one_thing",
@@ -102,7 +110,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2013",
             editionOrTranslationNote = "Original independent educational synthesis on high-leverage prioritization and time blocking (Bard Press, 2013).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "essentialism",
@@ -111,7 +120,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2014",
             editionOrTranslationNote = "Original independent educational commentary on deliberate trade-offs and disciplined subtraction (Crown Business, 2014).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "indistractable",
@@ -120,7 +130,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2019",
             editionOrTranslationNote = "Original independent educational analysis of internal triggers, timeboxing, and precommitment pacts (BenBella Books, 2019).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "getting_things_done",
@@ -129,7 +140,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2001",
             editionOrTranslationNote = "Original independent educational overview of externalized capture-clarify-organize-reflect-engage workflow (Penguin Books, 2001 / rev. 2015).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         // Category 3: PSYCHOLOGY AND MINDSET
         BookProvenanceRecord(
@@ -139,7 +151,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2016",
             editionOrTranslationNote = "Original independent educational commentary on selective values, limits, and personal responsibility (HarperOne, 2016).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "mindset",
@@ -148,7 +161,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2006",
             editionOrTranslationNote = "Original independent educational synthesis of fixed vs growth belief research and post-2015 replication updates (Random House, 2006).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "courage_to_be_disliked",
@@ -157,7 +171,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2013",
             editionOrTranslationNote = "Original independent educational synthesis of Adlerian dialogue concepts (Japan 2013; English 2017/2018).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "thinking_fast_and_slow",
@@ -166,7 +181,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2011",
             editionOrTranslationNote = "Original independent educational overview of judgment heuristics, prospect theory, and post-2017 replication notes (FSG, 2011).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "mountain_is_you",
@@ -175,7 +191,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2020",
             editionOrTranslationNote = "Original independent educational commentary on emotional regulation and self-sabotage patterns (Thought Catalog Books, 2020).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "power_of_now",
@@ -184,7 +201,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "1997",
             editionOrTranslationNote = "Original independent educational commentary on present-moment awareness vs compulsive thought (Namaste 1997 / New World Library 1999).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         // Category 4: MONEY AND SUCCESS
         BookProvenanceRecord(
@@ -194,7 +212,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2020",
             editionOrTranslationNote = "Original independent educational synthesis of behavioral finance principles and personal stewardship (Harriman House, 2020).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "think_and_grow_rich",
@@ -213,7 +232,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "1997",
             editionOrTranslationNote = "Original independent educational commentary on cash-flow literacy and widely documented factual/accounting critiques (1997 / Warner Books 2000).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "richest_man_in_babylon",
@@ -232,7 +252,7 @@ object LibraryRightsRegistry {
             editionOrTranslationNote = "Original independent educational synthesis of specific knowledge, leverage, and happiness themes (Magrathea Publishing, 2020; official free digital edition at navalmanack.com).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
             commercialDistributionAllowedWithoutReview = false,
-            limitationsNote = "Author/publisher provides free digital download; commercial print/derivative packaging requires owner review."
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "zero_to_one",
@@ -241,7 +261,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2014",
             editionOrTranslationNote = "Original independent educational commentary on differentiated innovation and strategy (Crown Business, 2014).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         // Category 5: PHILOSOPHY AND RELATIONSHIPS
         BookProvenanceRecord(
@@ -269,7 +290,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "1998",
             editionOrTranslationNote = "Original independent educational analysis framing Greene & Elffers's historical power patterns defensively with ethical guardrails (Viking, 1998).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "how_to_win_friends",
@@ -278,7 +300,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "1936",
             editionOrTranslationNote = "Original independent educational overview of Carnegie's communication principles and critiques (Simon & Schuster, 1936).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "ikigai",
@@ -287,7 +310,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2017",
             editionOrTranslationNote = "Original independent educational synthesis on purpose, flow, community, and cultural context (Penguin Life, 2017).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         ),
         BookProvenanceRecord(
             bookId = "ego_is_the_enemy",
@@ -296,7 +320,8 @@ object LibraryRightsRegistry {
             originalPublicationYear = "2016",
             editionOrTranslationNote = "Original independent educational commentary on humility across aspiration, success, and failure (Portfolio / Penguin, 2016).",
             rightsReviewStatus = RightsReviewStatus.COPYRIGHTED_COMMENTARY_OWNER_REVIEW,
-            commercialDistributionAllowedWithoutReview = false
+            commercialDistributionAllowedWithoutReview = false,
+            limitationsNote = "Original independent commentary and exercises only — no copyrighted text, cover art or protected structure is reproduced."
         )
     ).associateBy { it.bookId }
 

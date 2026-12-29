@@ -1,6 +1,7 @@
 package `in`.evorez.executing.data.backup
 
 import android.content.Context
+import `in`.evorez.executing.R
 import android.util.Log
 import android.content.Intent
 import android.util.Base64
@@ -264,6 +265,7 @@ object BackupManager {
         if (PortableEncryptedBackupEngine.isPortableEncryptedBackup(trimmed)) {
             return BackupInputFormat.ENCRYPTED_PORTABLE
         }
+        // swallow-ok: format sniffing only; a parse failure means 'not plaintext JSON' and the caller continues to the encrypted check
         val obj = runCatching { json.parseToJsonElement(trimmed) as? JsonObject }.getOrNull()
         if (obj != null && obj["app"]?.jsonPrimitive?.contentOrNull == "EXECUTING") {
             return BackupInputFormat.PLAINTEXT_JSON
@@ -559,6 +561,7 @@ object BackupManager {
             )
         }
 
+        // swallow-ok: the getOrElse branch already returns a user-visible reject() with the parse error
         val rootObj = runCatching { json.parseToJsonElement(rawJson) as? JsonObject }
             .getOrElse { err ->
                 return reject("Invalid backup format: ${err.message ?: "malformed JSON"}")
@@ -584,11 +587,13 @@ object BackupManager {
         val rootDataObj = rootObj["data"] as? JsonObject
             ?: return reject("Invalid backup format: missing data payload.")
 
+        // swallow-ok: null here just means the checksum cannot be recomputed; the mismatch path below rejects explicitly
         val rawDataCompactHash = runCatching {
             sha256(canonicalJson.encodeToString(JsonObject.serializer(), rootDataObj))
         }.getOrNull()
         val rawMatches = rawDataCompactHash != null && rawDataCompactHash.equals(checksumSha256, ignoreCase = true)
 
+        // swallow-ok: the getOrElse branch returns a user-visible reject() with the decode error
         val body = runCatching {
             json.decodeFromJsonElement(BackupDataBody.serializer(), rootDataObj)
         }.getOrElse { err ->
@@ -726,6 +731,7 @@ object BackupManager {
         }
         val rawWatermark = d.settings.streakHighestObservedDateIso.trim()
         if (rawWatermark.isNotEmpty()) {
+            // swallow-ok: an unparseable watermark is rejected right below with a corrupt-data message
             val parsedWatermark = runCatching { LocalDate.parse(rawWatermark) }.getOrNull()
                 ?: return reject("Backup data is corrupted (invalid watermark date). Existing data was left untouched.")
             if (parsedWatermark.isBefore(MIN_PLAUSIBLE_WATERMARK_DATE) || parsedWatermark.isAfter(referenceDate.plusDays(1))) {
@@ -1116,7 +1122,22 @@ object BackupManager {
                     .mapNotNull { att ->
                         val encodedAudio = body.voiceAudioAssets[att.relativePath]
                         if (encodedAudio != null && encodedAudio.length <= MAX_ENCODED_SINGLE_AUDIO_CHARS && context != null) {
-                            val rawBytes = runCatching { Base64.decode(encodedAudio, Base64.DEFAULT) }.getOrNull()
+                            val rawBytes = try {
+                                Base64.decode(encodedAudio, Base64.DEFAULT)
+                            } catch (err: IllegalArgumentException) {
+                                // This is the user's own audio. It is about to disappear, so say so.
+                                BackupDiagnostics.record(
+                                    BackupDiagnostics.CODE_VOICE_ASSET_DROPPED,
+                                    "voice clip ${att.relativePath} could not be decoded (${err.message ?: "bad base64"})"
+                                )
+                                null
+                            }
+                            if (rawBytes != null && rawBytes.size > MAX_VOICE_BACKUP_BYTES) {
+                                BackupDiagnostics.record(
+                                    BackupDiagnostics.CODE_VOICE_ASSET_TOO_LARGE,
+                                    "voice clip ${att.relativePath} is ${rawBytes.size} bytes, over the $MAX_VOICE_BACKUP_BYTES limit"
+                                )
+                            }
                             val written = if (rawBytes != null && rawBytes.size <= MAX_VOICE_BACKUP_BYTES) {
                                 VoiceJournalStorage.writeImportedAudioBytes(
                                     context = context,
@@ -1397,11 +1418,15 @@ object BackupManager {
             r.rewardId == RewardRegistry.REWARD_365D_MAX_AURA_COSMETIC &&
                 r.status == RewardLifecycleStatus.COMPLETED
         } || "rank_8_the_executor" in body.settings.rankUnlockRecords.keys
+        // swallow-ok: a bad stored watermark is treated as absent; the imported one still wins via listOfNotNull/maxOrNull
         val existingHighestDate = existingSettings.streakHighestObservedDateIso.trim()
             .takeIf { it.isNotEmpty() }
+            // swallow-ok: an unreadable stored watermark is simply treated as absent
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+        // swallow-ok: a bad imported watermark is treated as absent and clamped by MIN_PLAUSIBLE_WATERMARK_DATE below
         val importedHighestDate = body.settings.streakHighestObservedDateIso.trim()
             .takeIf { it.isNotEmpty() }
+            // swallow-ok: an unreadable imported watermark is dropped, then clamped below
             ?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
             ?.takeIf { !it.isBefore(MIN_PLAUSIBLE_WATERMARK_DATE) }
         val safeHighestObservedDateIso = listOfNotNull(existingHighestDate, importedHighestDate)
@@ -1772,7 +1797,24 @@ object BackupManager {
         journalFile: File?,
         preserveCloudAccount: Boolean = false
     ) {
-        val currentSettings = runCatching { prefs.getSnapshot() }.getOrNull()
+        val currentSettings = try {
+            prefs.getSnapshot()
+        } catch (err: Exception) {
+            BackupDiagnostics.record(
+                BackupDiagnostics.CODE_SETTINGS_SNAPSHOT_UNAVAILABLE,
+                "clearAllUserData could not read settings (${err.message ?: err::class.java.simpleName}); " +
+                    "falling back to a fresh AppSettings, so the cloud account block is NOT preserved"
+            )
+            null
+        }
+        if (currentSettings == null) {
+            // Without the snapshot the cloud account block cannot be preserved below, so the
+            // settings fall back to a fresh AppSettings. Say so instead of silently downgrading.
+            android.util.Log.w(
+                "BackupManager",
+                "clearAllUserData: settings snapshot unreadable - cloud account block not preserved"
+            )
+        }
         val deletionFile = journalFile?.let { pendingDeletionFileFor(it) }
         if (deletionFile != null) {
             writeBytesAtomically(deletionFile, """{"status":"pending"}""".toByteArray(Charsets.UTF_8))
@@ -1797,7 +1839,8 @@ object BackupManager {
                 cloudAccountV1 = currentSettings.cloudAccountV1.copy(
                     lastCloudBackupPayloadDigest = "",
                     lastCloudStatus = `in`.evorez.executing.domain.model.CloudBackupSyncStatus.IDLE.name,
-                    lastCloudStatusMessage = "Local productivity data cleared."
+                    lastCloudStatusMessage = context?.getString(R.string.backup_local_data_cleared)
+                        .orEmpty()
                 )
             )
         } else {

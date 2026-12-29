@@ -1,0 +1,385 @@
+EXECUTING — PENDING WORK ONLY
+=============================
+
+Generated from docs/ROADMAP-V4.1-AUDIT.md by scripts/pending_work.py.
+Regenerate after every batch: python3 scripts/pending_work.py --write.
+
+258 open items — impl 19 · test 199 · owner 40  |  [wip] 215 · [bug] 0 · [todo] 19 · [premium] 24
+
+P0 — 7 OPEN
+-----------
+
+test (1)
+
+- [wip] Discipline Heatmap Widget #30 — built, never seen on a launcher — ExecutingWidgets.kt:2417, grid math LauncherWidgetModels.kt:354
+
+owner (6)
+
+- [wip] Goals & milestones — goal rows and milestone fields exist; device pass pending — PreferencesDataStore.kt:1
+- [wip] Insights & statistics — analytics tab renders; device pass pending — FocusScreen.kt:1116
+- [wip] Swipe Complete/Skip — wired in task rows; gesture needs a phone — TasksScreen.kt:1071
+- [wip] Stable APK preservation — not a code defect: the guards are real (release-official-signed.yml:27, :98, :244 assert signature, package name and checksum), but no release has been cut since the code changed and cutting one is excluded from this directive. Exercised only when the owner signs
+- [wip] Separate Dev application — package suffixes build.gradle.kts:77, :90; not installed on a device here
+- [wip] Google Cloud project and OAuth production configuration — console side is the owner's; app side now takes a per-variant id build.gradle.kts:67
+
+P1 — 31 OPEN
+------------
+
+test (18)
+
+- [wip] Expired authorization handling — one policy decides: CloudFailurePolicy.kt:27 maps Unauthorized/InsufficientDriveConsent → re-auth, NetworkOrTransient → retry; the worker then clears driveAuthorized, writes DRIVE_NOT_CONNECTED with cloud_msg_authorization_expired_reconnect and cancels the schedule CloudBackupWorker.kt:128/:315/:347; 7 tests CloudFailurePolicyTest.kt:1; runtime unverified
+- [wip] Automatic backup toggle — BackupRestoreScreen.kt:111
+- [wip] Daily scheduled backup — periodic worker wired; runtime unverified
+- [wip] Backup after meaningful changes — change-driven enqueue exists; runtime unverified
+- [wip] Wi-Fi-only option — preference exists; runtime unverified
+- [wip] Voice recording, diary photo, notebook cover and sketch inclusion — included in the payload; restore parity unverified
+- [wip] Duplicate upload prevention — hash/watermark logic exists BackupManager.kt:1425; runtime unverified
+- [wip] Interrupted upload recovery — resume path exists; runtime unverified
+- [wip] Retry and exponential backoff — worker backoff configured; runtime unverified
+- [wip] Offline pending backup — queued; runtime unverified
+- [wip] Storage-full and expired-token handling — quota → REPORT, expired token → re-auth CloudFailurePolicy.kt:27, coordinator CloudBackupCoordinator.kt:130; runtime unverified
+- [wip] Accurate timestamps and backup status — status written after verification BackupManager.kt:621; runtime unverified
+- [wip] Verify correct Drive account before upload, including refreshed tokens — preflight verifyAccountEmail CloudBackupWorker.kt:128, single silent refresh then re-auth; runtime unverified
+- [wip] Local/cloud conflict detection — RestoreMergePlanner.kt:75; runtime unverified
+- [wip] Atomic transaction and rollback on failure — planner applies in one transaction; fault injection not run
+- [wip] Attachment restoration parity — restore path exists; parity unverified
+- [wip] Stable and Dev simultaneous installation — different package ids; not installed side by side here
+- [wip] Automatic development checkpoints — tool built and tested (15 assertions) scripts/checkpoint.py:1, scripts/test_checkpoint.py:1; not scheduled automatically
+
+owner (13)
+
+- [wip] Access existing account data offline after initial authentication — local DB per account; needs a phone
+- [wip] Persist independently isolated account storage across sequential logins — AccountWorkspace.kt:58, device test pending
+- [wip] Preserve previous account data after sign-out — sign-out clears session, not data; device test pending
+- [wip] Handle cancelled/failed sign-in safely — diagnostics cover it GoogleAuthConfig.kt:20, device test pending
+- [wip] Widget, cache, attachment and background-worker isolation — widgets read the account-scoped DB ExecutingWidgets.kt:1031; device test pending
+- [wip] Stop stale background jobs and timers on sign-out — refresh/sign-out paths exist BackupManager.kt:1877; device test pending
+- [wip] No unintended account-data deletion — no destructive path found in sign-out; device test pending
+- [wip] Snapshot retention verification — delete side only runs on a device CloudBackupWriter.kt:172
+- [wip] Automatic backup device/runtime testing — needs a phone
+- [wip] Restore cannot activate Premium or expose another account's data — entitlement is not in the payload; device test pending
+- [wip] Separate OAuth configuration — new this cycle: per-variant GOOGLE_WEB_CLIENT_ID build.gradle.kts:67, precedence GoogleAuthConfig.kt:96, 11 tests GoogleAuthClientIdTest.kt:1 (written, not run). Console client still needed.
+- [wip] Real Room migration tests across supported versions — suite written with MigrationTestHelper MigrationChainInstrumentedTest.kt:29; needs an emulator. Static proof: migration_audit.py exit 0
+- [wip] Stable release preservation — same disposition as the APK row: guard proven, release not exercised (owner, on-sign)
+
+P2 — 17 OPEN
+------------
+
+test (13)
+
+- [wip] Safe fallback when Premium expires — fallback path exists; unverified
+- [wip] Offline entitlement handling — cached entitlement; unverified
+- [wip] Internal full-Pro testing isolated from production builds — debug-only policy InternalAccessPolicy.kt:1
+- [wip] Essential habits, tasks, calendar, goals and routines — shipped unlocked, but no gate exists to prove it stays free; the entitlement matrix is not frozen EntitlementManager.kt:34
+- [wip] Basic Focus, Journal, trackers and insights — shipped unlocked, same matrix caveat EntitlementManager.kt:34
+- [premium] Exclusive editions and advanced customization — edition identities exist, gating not frozen
+- [premium] Exclusive icon packs
+- [premium] Advanced widgets, reports and insights
+- [premium] Distraction Shield and advanced Focus profiles — shield exists FocusCapabilities.kt:78, gating not frozen
+- [premium] Ambient sounds and notification customization — ambient sounds eliminated and removed from the code this cycle
+- [premium] Advanced diary functionality
+- [premium] Multiple timetables
+- [premium] Full Execution Library and exclusive guided programs
+
+owner (4)
+
+- [wip] Free access by default, including owner — baseline resolved in EntitlementManager.kt:34; matrix not frozen, so unverified
+- [wip] No production Premium bypass — InternalAccessPolicy.kt:1 restricts dev unlock to debug; needs a device
+- [wip] Locked Premium features and non-activating previews — FocusPremiumPolicy.kt:1; device pass pending
+- [wip] Purchase-based unlocking and expiration handling — the resolver half is proven: a trusted grant unlocks every gated surface, an expired one unlocks nothing, the boundary is exclusive (now == expiresAt is already expired), a future-dated grant does not unlock early, a lifetime grant never expires, a PREMIUM_LITE grant keeps ads, and the shipped authority still refuses unverified claims (app/src/test/java/in/evorez/executing/P2EntitlementExpiryTest.kt:1, EntitlementEngine.kt:223, EntitlementEngine.kt:236). Remaining: the Play round-trip itself — a real purchase on a license-tester account (👤 owner action)
+
+P3 — 40 OPEN
+------------
+
+impl (4)
+
+- [todo] Eliminate blank screens and stuck loading states — no device trace, cannot be claimed
+- [todo] Optimize glass/blur rendering and GPU overdraw
+- [todo] 60/90/120Hz frame performance testing
+- [todo] Memory-leak and ANR checks
+
+test (32)
+
+- [wip] Startup performance and non-blocking background loading
+- [wip] Accurate operation progress and error status
+- [wip] Reduce unnecessary recompositions — guards added in the diary editor this cycle
+- [wip] Adaptive graphics quality, Lite Mode and Reduced Motion — motion policy honoured
+- [wip] Battery-efficient idle state
+- [wip] Date/time, priority, category, recurrence and duration persistence — persisted; restore parity unverified
+- [wip] Custom duration input and reminder scheduling
+- [wip] Notes and Smart Paste preservation — SmartPasteParser.kt:1
+- [wip] Edit/delete/complete/skip/restore/undo actions
+- [wip] Timeline opens at selected date
+- [wip] Rescheduling, recurring instances, midnight and timezone handling — BootTimezoneReceiver covers timezone
+- [wip] Automatic single-day task prioritization
+- [wip] Preserve manual priorities
+- [wip] Maximum Top 3
+- [wip] Overflow into Due Today
+- [wip] Scheduled date/rescheduling synchronization
+- [wip] Midnight refresh and overdue preservation
+- [wip] Widget synchronization — WidgetRefresher.refreshAll, 23 call sites
+- [wip] Accurate priority count
+- [wip] Direct increment/decrement — widget side wired ExecutingWidgets.kt:1674
+- [wip] Inline value editing and fractional measurements
+- [wip] Mood selection and explicit manual input
+- [wip] Linked-habit synchronization
+- [wip] Prevent concurrent editor refresh and duplicate notebook creation
+- [wip] Font/formatting persistence
+- [wip] Preserve photos, sketches and attachments
+- [wip] Drag/reorder, resize and hide/show supported cards — UniversalWidgetBoard.kt:1
+- [wip] Save and restore custom layouts
+- [wip] Reset dashboard and preserve per-edition preferences
+- [wip] Accurate progress and statistics
+- [wip] Accurate permissions and privacy disclosures — manifest disclosures match the code paths found
+- [wip] Remove outdated functional claims — this audit corrected four (widget count, Daily Focus target, Focus heatmap, translations)
+
+owner (4)
+
+- [wip] Fix random stutters and transition flicker — the reported symptom (diary "cursor jumps / blink") was a state bug, fixed at the source and pinned by tests. The static half is now automated: scripts/final_audit.py proves no runBlocking, no Thread.sleep, no main-thread Room and no undownsampled bitmap decode (docs/PERFORMANCE-AUDIT.md), and it caught a real instance — the settings avatar decoded a phone-camera photo at full resolution (AccountCloudBackupScreen.kt:122). Frame timing still needs a device
+- [wip] Functional parity across design editions — six editions compile from one engine, but parity is a device question
+- [wip] Data consistency during rapid typing, rotation and process death — needs a device
+- [wip] Premium locking actually enforced — EntitlementManager.kt:34; device pass pending
+
+P4 — 11 OPEN
+------------
+
+test (11)
+
+- [wip] Interactive task/habit completion — ExecutingWidgets.kt:1702, :1625; launcher run pending
+- [wip] Numerical increments — ExecutingWidgets.kt:1674; launcher run pending
+- [wip] Interactive priorities — ExecutingWidgets.kt:1702; launcher run pending
+- [wip] Data synchronization with app — same refresh path; launcher run pending
+- [wip] GitHub-style contribution data — LauncherWidgetModels.kt:354; never rendered on a launcher here
+- [wip] Accurate seven-day rows and intensity calculations — pure grid math, no unit test yet
+- [wip] 12/26/52-week ranges — LauncherHeatmapRange, LauncherWidgetModels.kt:322
+- [wip] Individual habit and overall activity heatmaps
+- [wip] Insights integration
+- [wip] Configurable widget settings and background/accent preferences
+- [wip] Correct date alignment, timezone and refresh behavior
+
+P5 — 13 OPEN
+------------
+
+test (8)
+
+- [premium] Website blocking — not implementable within the current permission set: a normal app cannot read another browser's page content or URL. Browser packages are recognised (FocusTimerEngine.kt:247) so a browser can be limited as an app, which is the honest version of this feature
+- [premium] Reels/Shorts blocking — the app-level half ships: short-form-only restriction per package and per Focus profile (FocusProtectionRuntime.kt:146, FocusBlockerMode). Selecting a surface inside another app's UI is not possible without Accessibility, so the remainder is not implementable
+- [wip] Custom allowlist
+- [wip] Screen-time reminders — usage access + reminder path exists
+- [wip] Current Google Play policy compliance — overlay-based approach is policy-safe; blocking would need an Accessibility-service review before it ships
+- [wip] Never block necessary system/emergency controls — an emergency exit path exists (FocusShieldActivity.kt:151) and the Shield only overlays, but no explicit system-app allowlist was found
+- [wip] Long-press settings shortcut
+- [wip] Focus widget synchronization
+
+owner (5)
+
+- [wip] Daily Focus target — stored goal + progress bar PreferencesDataStore.kt:251, FocusScreen.kt:1116; device pass pending
+- [wip] Focus history and heatmap — history rows + heatmap FocusTimerEngine.kt:735, FocusScreen.kt:1526; device pass pending
+- [wip] Accurate elapsed time after process death — recovery recomputes from timestamps; device test pending
+- [premium] Actual app blocking — complete within the platform: the Shield covers the distracting app and offers only the way back (FocusCapabilities.kt:96, FocusProtectionRuntime.kt:348). What Android forbids a normal app — force-stopping another app's process — needs Accessibility or device-owner provisioning, and the Accessibility grant was removed on the owner's instruction. Nothing further is implementable without reversing that decision
+- [wip] Start/stop session without opening app — tile path exists; device test pending
+
+P6 — 15 OPEN
+------------
+
+test (15)
+
+- [wip] Evening review
+- [wip] Today/Tomorrow sorting
+- [wip] Convert to habit or task
+- [wip] Move to Journal
+- [wip] Inbox launcher widget — provider exists docs/widget-audit.md:1
+- [wip] Quick Settings shortcut
+- [wip] Exclude unsorted items from Execution Score — scoring inputs are explicit; unverified
+- [wip] WhatsApp text, browser URLs and notes import
+- [wip] Save to Inbox
+- [wip] Create task or Journal entry
+- [wip] Add/edit/delete period — TimetableOccurrenceEditDialog.kt:1
+- [wip] Classroom, teacher, recurring days and reminders
+- [wip] Delete timetable safely
+- [wip] Semester duration
+- [premium] Multiple timetables
+
+P7 — 17 OPEN
+------------
+
+test (15)
+
+- [wip] Custom emojis, built-in icons and individual colours
+- [wip] HEX colour picker and icon background settings
+- [premium] Custom gradients, exclusive icon packs and glow options
+- [wip] Persistent per-habit customization
+- [wip] App icon switching without losing shortcut functionality
+- [wip] Existing original E✓ variants: Obsidian, Crimson, Platinum, Champagne Gold
+- [premium] Edition-matching icons
+- [wip] Persistent Compact/Comfortable/Spacious density — LauncherWidgetContentDensity, widget side wired
+- [wip] Category-based sounds
+- [premium] Exclusive sound packs
+- [wip] Silent mode
+- [wip] Smart Quiet Hours — quiet-hours preferences exist
+- [wip] Weekday/weekend schedules
+- [wip] Single morning summary
+- [wip] Important reminder exceptions
+
+owner (2)
+
+- [wip] Per-habit sounds and device tone selection
+- [wip] Sound preview and vibration patterns — vibration patterns are real now: a habit's channel carries a per-sound waveform via NotificationChannel.setVibrationPattern (HabitSoundCatalog.kt:144, applied at HabitSoundCatalog.kt:210), deterministic per sound token, alternating off/on, under 1.5 s, pinned by P7VibrationPatternTest.kt:1. Remaining: the *preview* — hearing the tone / feeling the pattern before saving — is a settings UI surface, and per-habit tone selection needs a device to confirm the channel is honoured
+
+P8 — 21 OPEN
+------------
+
+test (19)
+
+- [wip] Accurate waveform data
+- [wip] Encrypted local recordings
+- [wip] Mood and tags
+- [wip] Backup/restore of audio
+- [premium] Audio trimming
+- [wip] Obsidian compatibility — UTF-8 vault layout; external-reader check pending
+- [wip] Custom destination folder — SAF picker
+- [premium] Automatic daily export
+- [wip] Weekly/monthly export
+- [premium] Custom templates
+- [wip] Optional journal inclusion
+- [wip] Protection against overwriting existing notes
+- [wip] Individual step timers
+- [wip] Automatic next step
+- [wip] Pause/Skip/Previous/Extend
+- [premium] Voice announcements and ambient sounds — ambient half removed with the eliminated feature
+- [wip] Completion summary
+- [wip] Linked habit progress
+- [wip] State recovery after interruption
+
+owner (2)
+
+- [wip] Recording, pause/resume and playback — recorder exists; device test pending
+- [premium] Offline transcription where supported — not supported by the Android platform for recorded audio. SpeechRecognizer is microphone-only: it cannot transcribe an existing file, and it cannot share the microphone with the recorder capturing the entry. Delivering this needs an on-device speech model dependency (owner decision, docs/OWNER-ACTIONS.md §7.3); a fake “transcribing…” state would be worse than not shipping it
+
+P9 — 15 OPEN
+------------
+
+test (15)
+
+- [wip] Yesterday, weekly, monthly and yearly comparisons — comparison engine exists; yearly unverified
+- [premium] Custom periods
+- [wip] Consistency improvement calculation
+- [wip] Focus time comparison
+- [wip] Historical performance data
+- [wip] Offline risk detection
+- [wip] Declining consistency — flag logic exists (no open habits with enough history are flagged today is a real empty state)
+- [wip] Increasing skips and missed schedules
+- [wip] Streak risk warnings
+- [wip] Recovery suggestions
+- [premium] Advanced analysis
+- [wip] Resume existing routines
+- [wip] Fresh Start and Start Small actions
+- [wip] Preserve historical data
+- [wip] Respect widget activity
+
+P10 — 24 OPEN
+-------------
+
+test (24)
+
+- [wip] Reading progress, reading depths and bookmarks
+- [wip] Continue Reading
+- [wip] Apply lessons as habits
+- [wip] Offline reading — books are bundled assets
+- [premium] Premium library separation
+- [wip] 365+ original quotes — quote catalogue exists
+- [wip] Automatic daily rotation
+- [wip] Favourites and sharing
+- [wip] Optional availability
+- [wip] Student, Developer and Fitness
+- [wip] Creator, Entrepreneur and Professional
+- [wip] Mindfulness and Self-improvement
+- [wip] Start from Scratch
+- [wip] Editable imports without duplicates
+- [wip] Fit Start — 30 days — GuidedProgramCatalog.kt:79 (Scholar's Rhythm shows the catalogue shape)
+- [wip] Study Reset — 30 days
+- [wip] Digital Detox — 21 days
+- [wip] Deep Focus — 30 days
+- [wip] Morning Mastery — 30 days
+- [wip] Developer Discipline — 66 days
+- [wip] Executor Challenge — 90 days
+- [wip] Daily missions, progressive difficulty and check-ins
+- [wip] Missed-day recovery
+- [premium] Additional Premium programs
+
+P11 — 15 OPEN
+-------------
+
+impl (1)
+
+- [todo] Appropriate in-app review request — no in-app review API in the tree
+
+test (14)
+
+- [wip] Profile picture selection and persistence
+- [wip] Username
+- [wip] Featured discipline rank and membership status — RanksAndRewardsScreen.kt:139
+- [wip] Sign-out functionality and account deletion
+- [wip] Profile privacy controls
+- [wip] Onboarding completion/resume logic — flow exists OnboardingInteractiveV2Pages.kt:293; resume after kill unverified
+- [wip] Restore Backup
+- [wip] Starter habits and personalized goal selection
+- [wip] Distraction questionnaire
+- [wip] Optional permission setup
+- [wip] Personalized routine import
+- [wip] Premium discovery and Continue Free
+- [wip] Returning-user handling
+- [wip] Preserve user choices without overwriting restored data
+
+P12 — 12 OPEN
+-------------
+
+test (10)
+
+- [wip] Secure token and sensitive-data storage
+- [wip] FileProvider, exported components and intent validation
+- [wip] Safe backup import size/content validation
+- [wip] Authentication and entitlement checks
+- [wip] No logging of tokens, passwords or private diary data
+- [wip] Dependency and permission audit
+- [wip] Error classification and recovery
+- [wip] No swallowed critical failures — audit.py section D reports 19 reviewed-benign sites, 0 unexplained
+- [wip] Accurate error messages without hardcoded user-facing strings — audit.py §B: 138 sites, now classified: 95 genuine copy (LauncherWidgetModels 51, PremiumPlanCatalog 25, ProgramCompletionBadges 5, SmartNextActionEngine 4, ExecutingWidgets 2, SmartPasteParser 2, HomescreenWidgetsSettingsScreen 1, VsPastYouEngine 1, AchievementShareCardGenerator 1) and 43 proper names that must not be translated (28 book titles LibraryRightsRegistry.kt:27, 9 rank emblems DisciplineRankingEngine.kt:38, 9 achievement titles GuidedProgramCatalog.kt:79). Smart Paste already moved (4 enums → @StringRes, 3 call sites, 21 strings ×4 locales, parity 1586/1586) — its chip labels were never counted by the heuristic, so the 138 number did not move
+- [wip] Accessibility-related functional checks — 370 content descriptions exist; TalkBack run pending
+
+owner (2)
+
+- [wip] Secrets and credentials excluded from repository/APK — no signing material in the tree; OAuth ids are public by design
+- [wip] Account deletion and privacy policy behavior consistent
+
+P13 — 20 OPEN
+-------------
+
+impl (14)
+
+- [todo] Current Play Billing library and target API requirements verified — dependency present, version vs current Play policy not verified here
+- [todo] Product IDs, subscriptions and base plans
+- [todo] Pending, purchased, cancelled, expired and refunded states
+- [todo] Purchase acknowledgement and reliable entitlement verification
+- [todo] Restore purchases
+- [todo] Real license-tester purchase verification
+- [todo] AdMob account/app readiness verification — no ad SDK in the tree
+- [todo] Test ad IDs in Dev builds
+- [todo] Consent and privacy requirements
+- [todo] Rewarded streak recovery only as previously approved
+- [todo] No intrusive ads or fake reward completion
+- [todo] Current Play Console policy compliance
+- [todo] APK/AAB release validation
+- [todo] Device smoke tests and upgrade/migration tests — emulator needed for the migration suite
+
+test (4)
+
+- [wip] Billing unavailable/offline handling
+- [wip] Production FULL_PRO_UNLOCK disabled — InternalAccessPolicy.kt:1 debug-only
+- [wip] Premium users not shown unwanted ads — vacuous until ads exist
+- [wip] Signed production release only after required gates pass
+
+owner (2)
+
+- [wip] Correct package name, versionCode and signing — build.gradle.kts:14, :17
+- [wip] No public APK promotion in place of the official Play Store release — nothing in the repo promotes an APK; this is a process statement, not code

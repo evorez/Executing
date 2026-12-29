@@ -4,7 +4,6 @@ import `in`.evorez.executing.domain.time.DateLabels
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.PlannerBlockEntity
-import `in`.evorez.executing.domain.model.FocusAmbientSound
 import `in`.evorez.executing.domain.model.FocusAnalyticsSnapshot
 import `in`.evorez.executing.domain.model.FocusAppLimitRule
 import `in`.evorez.executing.domain.model.FocusAppRestrictionConfig
@@ -269,8 +268,6 @@ object FocusProfilesCatalog {
             autoStartBreaks = true,
             autoStartNextSession = false,
             blockerMode = FocusBlockerMode.BALANCED,
-            ambientSound = FocusAmbientSound.BROWN_NOISE,
-            ambientVolume = 0.42f,
             isBuiltIn = true
         ),
         FocusProfile(
@@ -285,8 +282,6 @@ object FocusProfilesCatalog {
             autoStartBreaks = true,
             autoStartNextSession = false,
             blockerMode = FocusBlockerMode.BALANCED,
-            ambientSound = FocusAmbientSound.LIBRARY_AIR,
-            ambientVolume = 0.40f,
             isBuiltIn = true
         ),
         FocusProfile(
@@ -301,8 +296,6 @@ object FocusProfilesCatalog {
             autoStartBreaks = false,
             autoStartNextSession = false,
             blockerMode = FocusBlockerMode.GENTLE,
-            ambientSound = FocusAmbientSound.RAIN,
-            ambientVolume = 0.35f,
             isBuiltIn = true
         ),
         FocusProfile(
@@ -317,8 +310,6 @@ object FocusProfilesCatalog {
             autoStartBreaks = false,
             autoStartNextSession = false,
             blockerMode = FocusBlockerMode.STRICT,
-            ambientSound = FocusAmbientSound.FOREST_WIND,
-            ambientVolume = 0.30f,
             isBuiltIn = true,
             provisionalProTag = true
         ),
@@ -334,8 +325,6 @@ object FocusProfilesCatalog {
             autoStartBreaks = false,
             autoStartNextSession = false,
             blockerMode = FocusBlockerMode.BALANCED,
-            ambientSound = FocusAmbientSound.LOFI_PULSE,
-            ambientVolume = 0.38f,
             isBuiltIn = true,
             provisionalProTag = true
         ),
@@ -352,8 +341,6 @@ object FocusProfilesCatalog {
             autoStartNextSession = false,
             blockerMode = FocusBlockerMode.STRICT,
             shortFormGuardEnabled = true,
-            ambientSound = FocusAmbientSound.WHITE_NOISE,
-            ambientVolume = 0.35f,
             isBuiltIn = true,
             provisionalProTag = true
         ),
@@ -369,8 +356,6 @@ object FocusProfilesCatalog {
             autoStartBreaks = false,
             autoStartNextSession = false,
             blockerMode = FocusBlockerMode.GENTLE,
-            ambientSound = FocusAmbientSound.NONE,
-            ambientVolume = 0.30f,
             isBuiltIn = true
         ),
         FocusProfile(
@@ -385,8 +370,6 @@ object FocusProfilesCatalog {
             autoStartBreaks = true,
             autoStartNextSession = false,
             blockerMode = FocusBlockerMode.BALANCED,
-            ambientSound = FocusAmbientSound.FOREST_WIND,
-            ambientVolume = 0.40f,
             isBuiltIn = true
         )
     )
@@ -421,7 +404,6 @@ object FocusProfilesCatalog {
                 shortBreakMinutes = p.shortBreakMinutes.coerceIn(1, 60),
                 longBreakMinutes = p.longBreakMinutes.coerceIn(1, 90),
                 cyclesBeforeLongBreak = p.cyclesBeforeLongBreak.coerceIn(1, 8),
-                ambientVolume = p.ambientVolume.coerceIn(0f, 1f),
                 blockedPackages = p.blockedPackages.filterNot(FocusEssentialApps::isEssentialPackage),
                 intentionalOpeningPackages = p.intentionalOpeningPackages.filterNot(FocusEssentialApps::isEssentialPackage)
             )

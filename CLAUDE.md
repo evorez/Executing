@@ -7,6 +7,17 @@ Drive backup, Google Play Billing. 284 Kotlin files / ~196k lines.
 Read this file before touching code. It is the routing layer: which skill to load, which rules are
 non-negotiable, and what "done" means numerically.
 
+**Read `EXECUTION_PIPELINE.md` before every substantial task and follow it from UNDERSTAND to
+VERIFIED.** It is the process; this file is the routing and the numbers; the pillar skills below are
+the domain rules. How the pipeline binds here, without changing any of its steps:
+
+| Pipeline step | What it means in this repo |
+|---|---|
+| SELECT METHOD | load one pillar skill + one official reference, not the catalogue |
+| VERIFY | the compile proof is CI (`guard-compile`); this sandbox has no JDK |
+| VERIFY | device-only checks are listed, never claimed as run |
+| decision loop | pushing is the owner's call — unverified stays ❌, not "probably fine" |
+
 ## Commands
 
 ```bash
@@ -41,8 +52,35 @@ gh api "repos/evorez/Executing/check-runs/$id/annotations" --jq '.[] | "\(.path)
 7. Never force-push. Never merge to `main` directly; releases go through the signed workflow.
 8. Room: no `fallbackToDestructiveMigration`. Add explicit migrations in `DatabaseMigrations.kt`.
 
+## Pillar skills — load these first for their domain
+
+Four repo-specific skills own the four questions every change has to answer. They route into the
+catalogue below; they do not replace it. Load one only when the task touches its domain.
+
+| Pillar | Skill | Load when | Proof it demands |
+|---|---|---|---|
+| Design system | `.claude/skills/executing-design-system/` | any screen, component, token, colour, spacing, motion, glass, copy or a11y change | before/after screenshots (light + dark), tokens named, edition identity untouched |
+| Data safety | `.claude/skills/executing-data-safety/` | Room, migration, backup/restore, Drive, WorkManager, account or sign-out, encryption | `migration_audit.py` exit 0, error→status matrix, wrong-account check |
+| Performance | `.claude/skills/executing-performance/` | slow or janky screen, blur/glass, startup, large list, memory, APK size | before/after number from a named device and method |
+| Release quality | `.claude/skills/executing-release-quality/` | before anything is called done, CI, billing, i18n/RTL, accessibility, QA, release | checks green **and** checklist ticked with a commit hash + evidence |
+
+Routing rules:
+
+1. A change that touches user data loads `executing-data-safety` **before** anything else. Wrong
+   data outranks fast UI and pretty UI, always.
+2. A purely visual change never loads data-safety; a data change never loads design-system. If a
+   task seems to need both, it is two changes.
+3. Each pillar lists its official references with a "read it when" column. Open the one the task
+   needs; never load the whole list into context "for safety".
+4. A change that is about to ship also loads `executing-release-quality`, even if it started in
+   another pillar.
+5. Editing these four skills is docs-only work: **no source change, no dependency bump, no push,
+   no release** in the same turn. The roadmap, account policy (account mandatory, sign-out =
+   lockdown) and existing user data are preserved as they are.
+
 ## Skill routing
 
+Check the pillar table above first; the catalogue below is the tooling a pillar reaches for.
 Only load what the task needs (Anthropic progressive disclosure). Paths are `.claude/skills/<name>/`.
 
 | Task | Skills to load first |
@@ -122,8 +160,11 @@ axis is mispriced, change the anchor in the script and say why.
    duplicate declarations, new `!!` in critical paths, new unkeyed lazy `items(`, new
    colour→`Color.Transparent` gradient stops, plus the quality bar. Push only on `PASS`.
 2. `python3 scripts/quality_bar.py` — no metric above its baseline (ratchet down when you improve one).
-3. `footgun-scan` on changed files — every hit triaged, dismissals written down.
-4. CI: `guard-compile` green. Only then say "done".
+3. `python3 scripts/strings_audit.py` — strings only, but it is cheap: XML parse, duplicate keys,
+   unescaped apostrophes/ampersands, untrimmed whitespace, placeholder parity, call-site arity,
+   coverage per locale, Urdu bidi edges. Exit 0 or the strings are not done.
+4. `footgun-scan` on changed files — every hit triaged, dismissals written down.
+5. CI: `guard-compile` green. Only then say "done".
 
 Preflight is deliberately **delta-based** for the debt metrics: touching a file does not make
 you responsible for its pre-existing unkeyed `items(` or `!!`. It only fails on new ones.

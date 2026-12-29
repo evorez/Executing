@@ -1,5 +1,9 @@
 package `in`.evorez.executing.data.cloud
 
+import `in`.evorez.executing.core.BackgroundWork
+
+import `in`.evorez.executing.core.AppLog
+
 import android.content.Context
 import androidx.room.InvalidationTracker
 import `in`.evorez.executing.data.db.ExecutingDatabase
@@ -24,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object CloudBackupChangeObserver {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + BackgroundWork.exceptionHandler)
     private val installed = AtomicBoolean(false)
     private val suppressed = AtomicBoolean(false)
     private var debounceJob: Job? = null
@@ -162,7 +166,11 @@ object CloudBackupChangeObserver {
         debounceJob = scope.launch {
             delay(2_500L)
             if (suppressed.get()) return@launch
-            val settings = runCatching { prefs.getSnapshot() }.getOrNull() ?: return@launch
+            val settings = runCatching { prefs.getSnapshot() }.getOrNull() ?: run {
+                    AppLog.warn("CloudBackupChangeObserver", "settings snapshot unavailable - skipped the " +
+                        "change-triggered backup")
+                    return@launch
+                }
             CloudBackupScheduler.scheduleDebouncedIfEligible(appContext, settings)
         }
     }

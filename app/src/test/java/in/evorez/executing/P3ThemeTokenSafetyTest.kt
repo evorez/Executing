@@ -87,7 +87,8 @@ class P3ThemeTokenSafetyTest {
         val source = source("app/src/main/java/in/evorez/executing/ui/screens/rewards/PremiumPlansScreen.kt")
 
         // Exactly one visible "Continue Free" button (the header escape), not a duplicate CTA pair.
-        val visibleCta = Regex("""text = "Continue Free\"""")
+        // The label is a resource now, so count the resource reference.
+        val visibleCta = Regex("""R\.string\.ui_continue_free""")
         assertThat(visibleCta.findAll(source).count()).isEqualTo(1)
 
         // No fabricated trial / no-payment checkout promises.

@@ -210,6 +210,7 @@ object DatabaseMigrations {
                     }
                 }
             }
+            // migration-audit: rows above were copied into habits + habit_logs first.
             db.execSQL("DELETE FROM planner_blocks")
 
             // 2. Migrate legacy standalone tasks into unified habits (with Top 3 star preserved)
@@ -289,6 +290,7 @@ object DatabaseMigrations {
                     }
                 }
             }
+            // migration-audit: rows above were copied into unified habits first.
             db.execSQL("DELETE FROM tasks")
         }
     }

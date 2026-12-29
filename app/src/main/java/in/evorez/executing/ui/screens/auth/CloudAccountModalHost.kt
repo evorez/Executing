@@ -255,7 +255,8 @@ fun CloudAccountModalHost(
                 },
                 confirmButton = {
                     Button(
-                        enabled = password.isNotEmpty() && password == confirmPassword,
+                        enabled = PasswordStrengthAdvisor.acceptsForBackup(password.toCharArray()) &&
+                            password == confirmPassword,
                         onClick = {
                             val chars = password.toCharArray()
                             password = ""

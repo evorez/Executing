@@ -562,12 +562,13 @@ class P1b1009aLibraryTest {
             "app/src/main/java/in/evorez/executing/ui/screens/home/HomeScreen.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/aura/AuraVisuals.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/lumina/LuminaScreens.kt",
-            "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiScreens.kt",
-            "app/src/main/java/in/evorez/executing/ui/screens/neon/NeonScreens.kt",
+            "app/src/main/java/in/evorez/executing/ui/screens/mochi/MochiProfileTab.kt",
+            "app/src/main/java/in/evorez/executing/ui/screens/neon/NeonPlanTab.kt",
             "app/src/main/java/in/evorez/executing/ui/screens/vertex/VertexScreens.kt"
         ).forEach { rel ->
             val src = File(root, rel).readText()
-            assertThat(src).contains("EXECUTING Library")
+            // The label is a resource now (hi/ur/ru too), so accept either form.
+            assertThat(src.contains("EXECUTING Library") || src.contains("ui_executing_library")).isTrue()
             assertThat(src).contains("openLibrary")
         }
     }
