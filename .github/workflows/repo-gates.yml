@@ -66,6 +66,13 @@ jobs:
           run_gate widgets     scripts/widget_audit.py
           run_gate checkpoint  scripts/test_checkpoint.py
 
+          # The pipeline proves itself: routing, the deterministic loop, the agent-assisted
+          # recovery loop, and the hook wiring. Pure Python, a few seconds each.
+          run_gate router      scripts/test_skills_route.py
+          run_gate pipeline    scripts/test_skills_run.py
+          run_gate recovery    scripts/test_agent_recovery.py
+          run_gate hook-wiring scripts/pipeline_hook_verify.py
+
           # Advisory: the deep audit walks the whole tree (~3 min) and reports findings
           # rather than policing a bar, so it never blocks the run.
           echo "::group::deep-audit"
