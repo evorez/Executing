@@ -1,0 +1,195 @@
+{
+  "schema": 1,
+  "kind": "agent_recovery_packet",
+  "id": "399e05bb9af6",
+  "round": 1,
+  "created_at": "2026-12-30T20:51:02Z",
+  "task": "missing drawable resource reference in a composable",
+  "repo_root": "/tmp/fixture-unrepairable-drawable-edxi4ni0/unrepairable-drawable",
+  "fixture": true,
+  "status": "awaiting_agent_fix",
+  "failure": {
+    "gate": "res_refs",
+    "exit_code": 1,
+    "signature": "e42b42c2df90c94d",
+    "class": "resource",
+    "class_label": "Android resource error",
+    "confident": true,
+    "also_matching": [
+      "kotlin_compile"
+    ],
+    "class_hits": [
+      {
+        "pattern": "R\\.(string|drawable|color|font|raw|layout|plurals)\\.\\w+",
+        "text": "R.drawable.ic_missing",
+        "strong": true
+      },
+      {
+        "pattern": "R\\.(string|drawable|color|font|raw|layout|plurals)\\.",
+        "text": "R.drawable.",
+        "strong": false
+      }
+    ],
+    "output_tail": [
+      "## R reference check",
+      "- resources indexed: color 0, drawable 1, font 0, layout 0, plurals 0, raw 0, string 1",
+      "- 1 unresolved reference(s)",
+      "  - R.drawable.ic_missing \u2014 in/evorez/executing/Fixture.kt:5",
+      "",
+      "FAIL \u2014 a reference points at a resource that does not exist"
+    ]
+  },
+  "routes": {
+    "already_loaded": [
+      {
+        "name": "configuring-r8-for-compose",
+        "path": ".claude/skills/configuring-r8-for-compose/SKILL.md",
+        "sha256": "acaa03dd441aa4e3410d2ad7100420a9b06fa266727ac70513b5a3077b6ab221"
+      },
+      {
+        "name": "auditing-compose-performance",
+        "path": ".claude/skills/auditing-compose-performance/SKILL.md",
+        "sha256": "03283a601e877a54eba257b9cdeab96fd090d3898c391501b7852fd74e39b184"
+      },
+      {
+        "name": "compose-expert",
+        "path": ".claude/skills/compose-expert/SKILL.md",
+        "sha256": "b0c37f89eefad9919e9e13500987861d6aca71d6dcb172dcb33d72da27ccb02f"
+      },
+      {
+        "name": "ui-ux-pro-max",
+        "path": ".claude/skills/ui-ux-pro-max/SKILL.md",
+        "sha256": "da9076af213b8cf93043cd80501dc45845713e9ba83dec2c1b4bdf797188e6df"
+      },
+      {
+        "name": "executing-design-system",
+        "path": ".claude/skills/executing-design-system/SKILL.md",
+        "sha256": "605d7c60f82bf2e08993ba1ef1a6231064428e3a1b4c61d0c816335a3c0a2eba"
+      },
+      {
+        "name": "test-driven-development",
+        "path": ".claude/skills/test-driven-development/SKILL.md",
+        "sha256": "7e33f760594ae7e3488d83e294439338726e8b4612467e6a8fd31d34e1702cfb"
+      }
+    ],
+    "suggested_next": [
+      {
+        "name": "executing-design-system",
+        "score": 19.36,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "ui-ux-pro-max",
+        "score": 17.17,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "android-design-guidelines",
+        "score": 16.62,
+        "reason": "",
+        "already_loaded": false
+      }
+    ]
+  },
+  "analysis": [
+    {
+      "purpose": "resource references in app/src/main/java/in/evorez/executing/Fixture.kt",
+      "command": "rg -n -m 20 --no-heading R\\.(string|drawable|color|font|raw|layout|plurals)\\. app/src/main/java/in/evorez/executing/Fixture.kt",
+      "exit": 0,
+      "lines": 1,
+      "output": [
+        "5:    const val ICON = R.drawable.ic_missing"
+      ]
+    },
+    {
+      "purpose": "defined resources",
+      "command": "rg -n -m 40 --no-heading <string |<plurals |<dimen |<color  -g *.xml res",
+      "exit": 2,
+      "lines": 1,
+      "output": [
+        "res: No such file or directory (os error 2)"
+      ]
+    },
+    {
+      "purpose": "locale folders",
+      "command": "ls res/values*",
+      "exit": 1,
+      "output": []
+    }
+  ],
+  "affected": {
+    "files": [
+      "app/src/main/java/in/evorez/executing/Fixture.kt"
+    ],
+    "symbols": [
+      "R.drawable.ic_missing"
+    ],
+    "tests": []
+  },
+  "research": [
+    {
+      "title": "App resources overview",
+      "url": "https://developer.android.com/guide/topics/resources/providing-resources",
+      "why": "how resource ids are generated and resolved"
+    },
+    {
+      "title": "Localise the UI",
+      "url": "https://developer.android.com/guide/topics/resources/localization",
+      "why": "locale folder and default-value rules"
+    }
+  ],
+  "never": [
+    "do not add a resource that duplicates an existing one under a new name",
+    "do not mark a user-facing string translatable=false to dodge locale checks"
+  ],
+  "progress": null,
+  "history": [
+    {
+      "attempt": 1,
+      "failed": [
+        "res_refs"
+      ]
+    }
+  ],
+  "snapshot": {
+    "README.md": "65a04c94503e183af058d8f1ed1a9dc091b5640aa762634c1fc67177052e42e7",
+    "app/src/main/java/in/evorez/executing/Fixture.kt": "746d9569b52986e276c9252e2abce9ad1a29788c762fd157208a0e556793280f",
+    "app/src/main/res/drawable/ic_ok.xml": "76bd17c02fd43d8edcc70d0bc40bff01987a85a94b0f128cbf6a47fe1b4525ad",
+    "app/src/main/res/values/strings.xml": "8962d79eeabf5b43a1e8835fb1c3d401085dcf4fbacdb09640de1c3807ec4509"
+  },
+  "token_baseline": {},
+  "handoff": {
+    "why_this_exists": "No mechanical repair matched. A script cannot justify a novel fix, so it stops here with evidence instead of guessing.",
+    "agent_does": [
+      "read the routes, the analysis probes and the research targets",
+      "open the affected files and decide the root cause",
+      "write the smallest fix that addresses the cause, in production code",
+      "record the fix: justification, root_cause, the research actually used, the files",
+      "rerun: python3 scripts/skills_run.py --resume <checkpoint> --agent-fix <fix.json>"
+    ],
+    "script_does_after": [
+      "audit the tree against the snapshot (tests, CI, gates, bans)",
+      "rerun the same gates and compare failure signatures",
+      "keep going while progress is measurable, stop when it is not"
+    ],
+    "fix_schema": {
+      "justification": "why this fix, in words a reviewer can check",
+      "root_cause": "the cause, not the symptom",
+      "files": [
+        "paths you changed, relative to the tree root"
+      ],
+      "research": [
+        {
+          "url": "https://\u2026",
+          "takeaway": "what it changed about the fix"
+        }
+      ],
+      "evidence": [
+        "commands you ran, or measurements"
+      ]
+    }
+  },
+  "functional_proof": false
+}
