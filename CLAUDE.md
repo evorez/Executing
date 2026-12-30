@@ -49,6 +49,14 @@ recorded in `docs/evidence/hook-activation.jsonl`).
 
 `bash scripts/recheck.sh` runs every gate, the three self-test suites and the hook wiring in one go.
 
+**Contrast is arithmetic, not opinion.** `python3 scripts/contrast_audit.py` reads every edition
+palette out of `AppearancePalette.kt` and checks the pairs that decide readability: the three text
+tiers on every surface they sit on (WCAG AA 4.5:1), `onAccent` on `accent`, `accent` on `surface`
+(3:1), the semantic colours as text, and surface-stack separation. Light and dark are treated
+differently on purpose — a raised card in dark mode must be measurably lighter than the card beneath
+it, while in light mode it stays white and takes depth from its shadow. `--write` records the current
+failure count; the gate fails only when it rises. Protected editions are reported, never gated.
+
 **Lumina and Mochi are frozen.** `python3 scripts/theme_integrity.py` fingerprints their owned screens,
 their palette builders and every shared line that names them, and fails the `theme` gate on drift; the
 only way past it is `--reaffirm "<reason>"`, which records the reason in

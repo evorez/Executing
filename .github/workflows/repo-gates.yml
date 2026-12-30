@@ -73,6 +73,7 @@ jobs:
           run_gate checkpoint  scripts/test_checkpoint.py
           run_gate ui-debt     scripts/ui_audit.py
           run_gate theme-int   scripts/theme_integrity.py
+          run_gate contrast    scripts/contrast_audit.py
 
           # The pipeline proves itself: routing, the deterministic loop, the agent-assisted
           # recovery loop, and the hook wiring. Pure Python, a few seconds each.

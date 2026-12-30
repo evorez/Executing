@@ -101,6 +101,12 @@ GATES: tuple[Gate, ...] = (
         requires_root=True,
     ),
     Gate(
+        "contrast",
+        [sys.executable, "scripts/contrast_audit.py"],
+        "no edition palette introduces a text/surface pair below its WCAG threshold",
+        "static",
+    ),
+    Gate(
         "theme",
         [sys.executable, "scripts/theme_integrity.py"],
         "Lumina/Mochi sources untouched and no eligible edition pair collapsed below the identity baseline",

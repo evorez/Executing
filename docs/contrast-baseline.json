@@ -1,0 +1,105 @@
+{
+  "checks": 191,
+  "detail": [
+    {
+      "edition": "LUMINA",
+      "pair": "textTertiary/background",
+      "ratio": 3.06,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "LUMINA",
+      "pair": "textTertiary/surface",
+      "ratio": 3.4,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "LUMINA",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 3.4,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "LUMINA",
+      "pair": "success/surface",
+      "ratio": 2.54,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "LUMINA",
+      "pair": "warning/surface",
+      "ratio": 2.15,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "LUMINA",
+      "pair": "danger/surface",
+      "ratio": 3.76,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "MOCHI",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 4.23,
+      "threshold": 4.5,
+      "variant": "dark"
+    },
+    {
+      "edition": "MOCHI",
+      "pair": "textTertiary/background",
+      "ratio": 2.91,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "MOCHI",
+      "pair": "textTertiary/surface",
+      "ratio": 3.14,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "MOCHI",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 3.31,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "MOCHI",
+      "pair": "success/surface",
+      "ratio": 2.08,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "MOCHI",
+      "pair": "warning/surface",
+      "ratio": 2.21,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "MOCHI",
+      "pair": "danger/surface",
+      "ratio": 3.24,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "MOCHI",
+      "pair": "surface/background",
+      "ratio": 1.08,
+      "threshold": 1.1,
+      "variant": "light"
+    }
+  ],
+  "eligible_failures": 0,
+  "failures": 14
+}
