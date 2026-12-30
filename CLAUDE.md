@@ -21,12 +21,27 @@ the domain rules. How the pipeline binds here, without changing any of its steps
 ## Mandatory pipeline — `.claude/skills/executing-pipeline/`
 
 Load **`executing-pipeline` first on any substantial task.** It is the twelve-step loop; the other
-175 skills are what it selects from. Two commands carry it, both dependency-free and deterministic:
+175 skills are what it selects from. Three commands carry it, all dependency-free and deterministic:
 
 ```bash
 python3 scripts/skills_route.py "<what you are about to do>" --paths <files you will touch>
 python3 scripts/skills_verify.py --all --ci        # runs the gates below, reports what each proves
+python3 scripts/skills_run.py --task "<do>" --paths <files> --checkpoint docs/evidence/<task>.json
 ```
+
+`skills_run.py` executes the loop instead of describing it: route → load each `SKILL.md` (path,
+sha256, headings recorded) → run the gates those skills call for → on failure capture the text,
+re-route it, load the new skill, apply a **known-safe** repair, reverify. The checkpoint
+(`docs/evidence/<task>.json`) is machine-readable and holds status, loaded skills, every gate exit
+code, the failure signature, the corrections and the reverified result. Statuses: `passed`,
+`recovered`, `needs_human`, `loop_prevented`; a repeated failure signature stops the loop instead of
+retrying it. `--auto-repair` refuses to run against this repository — trials use
+`scripts/fixtures/*` copied to `/tmp`. Proof: `python3 scripts/test_skills_run.py`, and the two
+self-tests are gates themselves (`--gate router`, `--gate pipeline`).
+
+A `UserPromptSubmit` hook (`.claude/settings.json` → `scripts/pipeline_hook.py`) routes a new prompt
+before planning. The script is tested; hook activation is harness-dependent and is not proven from
+this sandbox.
 
 ```
 Understand → Analyse → Inspect → Select skills → Read skills → Research (only if the repo cannot
@@ -39,7 +54,8 @@ answer) → Re-evaluate → Implement → Test → Verify
 - **Read the routed SKILL.md files before writing code.** A route is advice; the skill is the rule.
 - **Compilation is not functional success.** `skills_verify.py` proves consistency, never behaviour.
   Say which of JVM tests / emulator / device actually ran, and leave the rest unproven by name.
-- **Failure re-routes, it does not retry.** `python3 scripts/skills_route.py "<the error text>"`.
+- **Failure re-routes, it does not retry.** `python3 scripts/skills_route.py "<the error text>"`, or
+  let `skills_run.py` do it and read `loop_guard` in the checkpoint.
 - **No fabricated evidence.** No exit code you did not see, no ✅ without a resolving `path:line`.
 - The router's inventory test (`python3 scripts/test_skills_route.py`) fails on drift between
   `.claude/skills/README.md` and the 176 skills on disk. Keep both true.

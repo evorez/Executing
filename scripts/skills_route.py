@@ -87,7 +87,9 @@ CATEGORIES: dict[str, dict] = {
     },
     "design": {
         "keywords": ["ui", "ux", "design", "layout", "screen", "colour", "color", "spacing", "type",
-                     "typography", "theme", "token", "glass", "card", "contrast", "density", "style"],
+                     "typography", "theme", "token", "glass", "card", "contrast", "density", "style",
+                     "resource", "resources", "string", "strings", "copy", "i18n", "locale",
+                     "translation", "localization"],
         "hinglish": ["dikh", "dikhta", "dikhai", "rang", "design", "screen", "chhota", "bada", "gol"],
         "skills": ["executing-design-system", "compose-ui", "mobile-android-design",
                    "android-design-guidelines", "ui-ux-pro-max"],

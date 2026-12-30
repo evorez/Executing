@@ -39,6 +39,9 @@ class Gate:
     proves: str
     kind: str  # static | docs | audit | ci
     slow: bool = False
+    # Gates that accept `--root` can be pointed at a fixture tree. Gates that cannot are skipped
+    # rather than silently run against the wrong files.
+    root_flag: str | None = None
 
 
 GATES: tuple[Gate, ...] = (
@@ -59,6 +62,7 @@ GATES: tuple[Gate, ...] = (
         [sys.executable, "scripts/res_ref_check.py"],
         "every R.* referenced in code exists in resources",
         "static",
+        root_flag="--root",
     ),
     Gate(
         "quality_bar",
@@ -84,6 +88,18 @@ GATES: tuple[Gate, ...] = (
         "known Kotlin/Compose traps are triaged, not silently present",
         "audit",
         slow=True,
+    ),
+    Gate(
+        "router",
+        [sys.executable, "scripts/test_skills_route.py"],
+        "the router still ranks the real inventory correctly and the inventory matches disk",
+        "static",
+    ),
+    Gate(
+        "pipeline",
+        [sys.executable, "scripts/test_skills_run.py"],
+        "the loop still routes, loads, fails, recovers, and refuses both fake success and retries",
+        "static",
     ),
     Gate(
         "audits",
@@ -124,11 +140,16 @@ class Result:
         }
 
 
-def run_gate(gate: Gate, timeout: int) -> Result:
+def run_gate(gate: Gate, timeout: int, repo_root: Path | None = None) -> Result:
     started = time.monotonic()
+    command = list(gate.command)
+    if repo_root is not None:
+        if gate.root_flag is None:
+            return Result(gate, "SKIP", None, 0.0, "", f"{gate.name} has no {repo_root} parameter")
+        command += [gate.root_flag, str(repo_root)]
     try:
         proc = subprocess.run(
-            gate.command,
+            command,
             cwd=ROOT,
             capture_output=True,
             text=True,
@@ -219,6 +240,7 @@ def main() -> int:
     parser.add_argument("--write", metavar="PATH", help="write the evidence record as JSON")
     parser.add_argument("--ci", action="store_true", help="also read CI check-runs for HEAD")
     parser.add_argument("--timeout", type=int, default=900, help="per-gate timeout in seconds")
+    parser.add_argument("--repo-root", default=None, help="run the gates against this tree instead of the repo")
     args = parser.parse_args()
 
     known = {gate.name for gate in GATES}
@@ -232,7 +254,8 @@ def main() -> int:
         print("nothing selected", file=sys.stderr)
         return 2
 
-    results = [run_gate(gate, args.timeout) for gate in selected]
+    repo_root = Path(args.repo_root).resolve() if args.repo_root else None
+    results = [run_gate(gate, args.timeout, repo_root) for gate in selected]
     ci = ci_state() if args.ci else None
     skills = [s for s in args.skills.split(",") if s]
 

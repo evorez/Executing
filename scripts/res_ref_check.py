@@ -20,11 +20,14 @@ Exit code 1 when a reference resolves nowhere. This is a blocking gate.
 
 from __future__ import annotations
 
+import argparse
 import collections
 import pathlib
 import re
 import sys
 
+# Default: this repository. `--root` exists so the same gate can be pointed at a fixture - the
+# pipeline proves itself against a deliberately broken tree rather than by editing real files.
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / "app" / "src" / "main" / "res"
 SRC = ROOT / "app" / "src" / "main" / "java"
@@ -83,7 +86,21 @@ def scan() -> list[tuple[str, str, str, int]]:
     return findings
 
 
+def use_root(root: pathlib.Path) -> None:
+    global ROOT, RES, SRC
+    ROOT = root.resolve()
+    RES = ROOT / "app" / "src" / "main" / "res"
+    SRC = ROOT / "app" / "src" / "main" / "java"
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Resolve every R.* reference against resources.")
+    parser.add_argument("--root", default=str(ROOT), help="repository root to scan (default: this repo)")
+    args = parser.parse_args()
+    use_root(pathlib.Path(args.root))
+    if not RES.is_dir() or not SRC.is_dir():
+        print(f"no app/src/main/res or /java under {ROOT}")
+        return 2
     findings = scan()
     index = build_index()
     print("## R reference check")

@@ -1,6 +1,6 @@
 ---
 name: executing-pipeline
-description: The mandatory engineering pipeline for this repository - understand, analyse, inspect source, select and read the relevant skills, research when the repo cannot answer, implement, test, verify, then loop on failure. Load this FIRST for any substantial task, before picking a domain skill. It routes with scripts/skills_route.py and verifies with scripts/skills_verify.py, and it forbids claiming success from a compile.
+description: The mandatory engineering pipeline for this repository - understand, analyse, inspect source, select and read the relevant skills, research when the repo cannot answer, implement, test, verify, then loop on failure. Load this FIRST for any substantial task, before picking a domain skill. It routes with scripts/skills_route.py, verifies with scripts/skills_verify.py, and runs the route-load-verify-recover loop as an executable script (scripts/skills_run.py) with a machine-readable checkpoint. It forbids claiming success from a compile.
 metadata:
   owner: repo
   introduced: 2026-12-29
@@ -18,6 +18,70 @@ Understand → Analyse → Inspect source → Select skills → Read skills → 
         ❌ failure → diagnose → reconsider assumptions → re-route → research alternative
                    → implement again → reverify
 ```
+
+## 0. The loop is executable — `scripts/skills_run.py`
+
+Steps 4, 10 and the whole ❌ branch are implemented in one deterministic script. Use it as the
+default for any task you can express as "this text + these files", and read its checkpoint as the
+record of what actually happened:
+
+```bash
+python3 scripts/skills_run.py \
+  --task "<what you are about to do>" \
+  --paths <files you will touch> \
+  --checkpoint docs/evidence/<task>.json
+```
+
+It does exactly this, and prints each step:
+
+| Step | What it does | Where the proof lands |
+|---|---|---|
+| `ROUTE` | `skills_route.py` over all `SKILL.md` files | `routes[].route[]` with score and reason |
+| `LOAD` | reads each selected `SKILL.md` | `loaded_skills[]`: path, sha256, line count, headings |
+| `VERIFY` | runs the gates its loaded skills call for | `gates[].results[]`: status, **exit code**, output tail |
+| `FAILURE` | captures the real failing text | `steps[].signature` |
+| `REROUTE` | routes **the failure text**, loads the new skill | `routes[].trigger == "recovery"` |
+| `CORRECT` | applies a known repair only when it is provably safe | `repairs[].changes[]`: file, from, to, why |
+| `REVERIFY` | reruns the same gates | `gates[]` attempt 2+ |
+| `HALT` | stops on `max_repairs`, no known repair, or a **repeated signature** | `loop_guard`, `status` |
+
+Status is one of `passed`, `recovered`, `needs_human`, `loop_prevented`. Exit code 0 only for the
+first two. `functional_proof` is always `false`: a green gate says the tree is consistent, never that
+the feature works.
+
+**Automatic start.** `.claude/settings.json` registers `scripts/pipeline_hook.py` as a
+`UserPromptSubmit` hook: a new prompt is routed before anything is planned, and the route is printed
+to the agent. The hook script is tested directly (`echo '{"prompt": "..."}' | python3
+scripts/pipeline_hook.py`); whether the harness fires it depends on the harness honouring the
+settings file, which this sandbox cannot prove. When you are the agent, run the route yourself — do
+not assume the hook fired.
+
+**What is script-executable vs what is agent-driven** — do not blur this:
+
+- **Script**: routing, loading and hashing skills, running gates, capturing exit codes and output,
+  computing failure signatures, the loop guard, the two mechanical repairs (a reference that is one
+  typo away from a real resource; a string used but never defined), the checkpoint.
+- **Agent**: deciding that the request is in scope at all, reading a `SKILL.md` and letting it change
+  the plan, choosing the real fix when no mechanical repair applies, judging whether a gate proves
+  the thing the user asked for, and writing the human-facing evidence.
+
+A checkpoint with `status: recovered` is a script fact. A ticket saying "the pipeline will handle it"
+is not. Never present the second as the first.
+
+Trials run on isolated copies, never on `app/`:
+
+```bash
+cp -r scripts/fixtures/broken-res-ref /tmp/broken-res-ref
+python3 scripts/skills_run.py --task "broken string resource reference in a composable" \
+  --paths /tmp/broken-res-ref/app/src/main/java/in/evorez/executing/Fixture.kt \
+  --repo-root /tmp/broken-res-ref --auto-repair \
+  --checkpoint docs/evidence/pipeline-demo-fixture.json
+python3 scripts/test_skills_run.py     # repairable / unrepairable / loop-guard scenarios
+```
+
+`--auto-repair` is refused (exit 2) when `--repo-root` is this repository. Gates that take no
+`--root` (preflight, strings, quality_bar, roadmap, v41, footguns, audits) report `SKIP` on a fixture
+rather than a false pass.
 
 ## 1–3. Understand, analyse, inspect
 
