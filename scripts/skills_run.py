@@ -57,6 +57,7 @@ def _load(module: str, filename: str):
 
 route_mod = _load("skills_route", "skills_route.py")
 verify_mod = _load("skills_verify", "skills_verify.py")
+recovery_mod = _load("recovery", "recovery.py")
 
 # Which gates a loaded skill asks for. Coarse on purpose: a gate that proves the domain is worth
 # running even if the skill would not have named it.
@@ -78,7 +79,9 @@ SKILL_GATES: dict[str, list[str]] = {
     "executing-release-quality": ["preflight", "roadmap", "v41"],
     "ci-cd-and-automation": ["preflight", "roadmap"],
     "github-actions": ["preflight"],
-    "executing-pipeline": ["pipeline", "router"],
+    "executing-pipeline": ["pipeline", "recovery", "router"],
+    "debugging-and-error-recovery": ["res_refs"],
+    "diagnosing-bugs": ["res_refs"],
     "testing-android-code": ["preflight", "res_refs"],
     "android-testing": ["preflight", "res_refs"],
     "test-driven-development": ["preflight", "res_refs"],
@@ -162,6 +165,8 @@ def run_gates(names: list[str], repo_root: Path | None, timeout: int = 900) -> l
                 "seconds": round(result.seconds, 2),
                 "proves": result.gate.proves,
                 "output_tail": result.tail.splitlines()[-8:],
+                # the tail is for humans; classification and analysis read more of the real output
+                "output_all": result.tail.splitlines()[-120:],
                 "skipped_reason": result.skipped_reason,
             }
         )
@@ -273,16 +278,22 @@ def failure_signature(gate: str, output: str) -> str:
 
 
 class Run:
-    def __init__(self, task: str, paths: list[str], repo_root: Path, checkpoint: Path, auto_repair: bool, max_repairs: int):
+    def __init__(self, task: str, paths: list[str], repo_root: Path, checkpoint: Path,
+                 auto_repair: bool, max_repairs: int, max_rounds: int = 3,
+                 evidence_dir: Path | None = None, gate_override: list[str] | None = None,
+                 state: dict | None = None):
         self.task = task
         self.paths = paths
         self.repo_root = repo_root
         self.checkpoint = checkpoint
         self.auto_repair = auto_repair
         self.max_repairs = max_repairs
+        self.max_rounds = max_rounds
+        self.evidence_dir = Path(evidence_dir) if evidence_dir else ROOT / "docs" / "evidence"
+        self.gate_override = gate_override or []
         self.started = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        self.state: dict = {
-            "schema": 1,
+        self.state: dict = state or {
+            "schema": 2,
             "task": task,
             "paths": paths,
             "repo_root": str(repo_root),
@@ -294,10 +305,19 @@ class Run:
             "loaded_skills": [],
             "gates": [],
             "repairs": [],
+            "failures": [],
+            "recovery": [],
+            "agent_fixes": [],
+            "progress": [],
+            "gate_selection": {},
             "loop_guard": {"seen_signatures": [], "prevented": False},
             "functional_proof": False,
         }
+        for key, default in (("failures", []), ("recovery", []), ("agent_fixes", []),
+                             ("progress", []), ("gate_selection", {})):
+            self.state.setdefault(key, default)
 
+    # -- plumbing ---------------------------------------------------------------------------
     def log(self, step: str, detail: str, **extra) -> None:
         entry = {"step": step, "at": time.strftime("%H:%M:%SZ", time.gmtime()), "detail": detail}
         entry.update(extra)
@@ -319,166 +339,320 @@ class Run:
         hits = route_mod.route(task, self.paths, 3)
         names = [hit.skill.name for hit in hits]
         self.state["routes"].append(
-            {
-                "task": task,
-                "trigger": trigger,
-                "route": [hit.as_dict() for hit in hits],
-            }
+            {"task": task, "trigger": trigger, "route": [hit.as_dict() for hit in hits]}
         )
         loaded: list[LoadedSkill] = []
         for name in names:
+            if any(item["name"] == name for item in self.state["loaded_skills"]):
+                continue
             skill = load_skill(name, trigger)
             if skill is None:
-                continue
-            if any(item["name"] == name for item in self.state["loaded_skills"]):
                 continue
             loaded.append(skill)
             self.state["loaded_skills"].append(skill.as_dict())
         return names, loaded
 
-    def run(self) -> dict:
-        # 1. ROUTE
-        names, loaded = self.route(self.task, "route")
-        self.log(
-            "ROUTE",
-            f"{len(names)} skill(s) selected from {len(route_mod.discover())} candidates",
-            skills=names,
+    # -- gate selection ---------------------------------------------------------------------
+    def choose_gates(self) -> list[str]:
+        if self.gate_override:
+            names = list(self.gate_override)
+            source = "cli override"
+        else:
+            names = gates_for([item["name"] for item in self.state["loaded_skills"]])
+            source = "loaded skills"
+            if self.repo_root.resolve() != ROOT.resolve():
+                supported = {gate.name for gate in verify_mod.GATES if gate.root_flag}
+                skipped = [g for g in names if g not in supported]
+                names = [g for g in names if g in supported]
+                if skipped:
+                    self.log("SKIP", f"gates without a --root parameter cannot run on a fixture: {skipped}")
+                if not names and (self.repo_root / "check.py").is_file():
+                    names = ["fixture"]
+                    source = "fixture check.py fallback"
+        self.state["gate_selection"] = {"gates": names, "source": source}
+        return names
+
+    # -- verification -----------------------------------------------------------------------
+    def verify_once(self, attempt: int, gate_names: list[str]) -> list[dict]:
+        fixture_root = self.repo_root if self.repo_root.resolve() != ROOT.resolve() else None
+        results = run_gates(gate_names, fixture_root)
+        self.state["gates"].append({"attempt": attempt, "results": results})
+        self.state["attempts"] = attempt
+        for result in results:
+            print(f"             {result['gate']:<12} {result['status']:<7} exit={result.get('exit_code')}")
+        self.save()
+        return results
+
+    def apply_known_repairs(self, output: str) -> list[dict]:
+        if not self.auto_repair or self.repo_root.resolve() == ROOT.resolve():
+            return []
+        changes: list[dict] = []
+        for strategy in REPAIRS:
+            changes.extend(strategy(self.repo_root, output))
+        return changes
+
+    # -- recovery packet --------------------------------------------------------------------
+    def open_recovery(self, failure: dict, round_number: int, progress: dict | None = None) -> dict:
+        suggested = []
+        cls = recovery_mod.BY_ID.get(failure.get("class", ""))
+        route_text = " ".join([cls.route if cls else failure.get("class", ""),
+                               failure.get("failure_text", "")])[:600]
+        hits = route_mod.route(route_text, self.paths, 3)
+        for hit in hits:
+            suggested.append({"name": hit.skill.name if hasattr(hit, "skill") else hit.skill,
+                              "score": round(getattr(hit, "score", 0.0), 2),
+                              "reason": getattr(hit, "reason", "")})
+        known = {item["name"] for item in self.state["loaded_skills"]}
+        suggested = [item for item in suggested if item["name"] not in known]
+        packet = recovery_mod.build_packet(
+            run_id=self.state["started_at"],
+            task=self.task,
+            repo_root=self.repo_root,
+            paths=self.paths,
+            failure=failure,
+            failure_text=failure.get("failure_text", ""),
+            signature=failure.get("signature", ""),
+            round_number=round_number,
+            loaded_skills=self.state["loaded_skills"],
+            suggested=suggested,
+            history=[{"attempt": g["attempt"],
+                      "failed": [r["gate"] for r in g["results"] if r["status"] in ("FAIL", "TIMEOUT")]}
+                     for g in self.state["gates"]],
+            progress=progress,
         )
+        packet_path = self.evidence_dir / "recovery" / f"{packet['id']}.json"
+        packet_path.parent.mkdir(parents=True, exist_ok=True)
+        packet_path.write_text(json.dumps(packet, indent=2) + "\n", encoding="utf-8")
+        packet["path"] = str(packet_path)
+        self.state["recovery"].append(packet)
+        self.log(
+            "RECOVERY",
+            f"packet {packet['id']} — class={packet['failure']['class']}, round {round_number}, awaiting an agent fix",
+            packet=packet["path"],
+            classification=[f"{packet['failure']['class']} ({packet['failure']['class_label']}) confident={packet['failure']['confident']}"],
+            also_matching=packet["failure"]["also_matching"] or ["none"],
+            suggested_skills=[f"{s['name']} {s['score']}" for s in suggested] or ["none left to try"],
+            evidence=[f"{p['command']}  → exit {p['exit']} ({p.get('lines', 0)} line(s))"
+                      for p in packet["analysis"]],
+            research=[f"{d['title']} — {d['url']}" for d in packet["research"]],
+            never=list(packet["never"]),
+            next_step=[f"python3 scripts/skills_run.py --resume {self.checkpoint} --agent-fix <fix.json>"],
+        )
+        return packet
+
+    # -- main loop --------------------------------------------------------------------------
+    def run(self) -> dict:
+        names, loaded = self.route(self.task, "route")
+        self.log("ROUTE", f"{len(names)} skill(s) selected from {len(route_mod.discover())} candidates",
+                 skills=names)
         if not names:
             self.state["status"] = "needs_human"
             self.log("HALT", "no skill matched; widen the task text or pass --paths")
-            return self.state
+            return self.finish()
+        self.log("LOAD", f"{len(loaded)} SKILL.md file(s) read",
+                 skills=[f"{s.path}  sha256={s.sha256[:12]}  {s.lines} lines" for s in loaded])
+        gate_names = self.choose_gates()
+        self.log("VERIFY", f"running {gate_names} against {self.repo_root}", gates=gate_names,
+                 selected_by=self.state["gate_selection"]["source"])
+        return self.loop(gate_names)
 
-        # 2. LOAD
-        self.log(
-            "LOAD",
-            f"{len(loaded)} SKILL.md file(s) read",
-            skills=[f"{s.path}  sha256={s.sha256[:12]}  {s.lines} lines" for s in loaded],
-        )
-
-        # 3. VERIFY
-        gate_names = gates_for([item["name"] for item in self.state["loaded_skills"]])
-        if self.repo_root.resolve() != ROOT.resolve():
-            supported = {gate.name for gate in verify_mod.GATES if gate.root_flag}
-            skipped = [g for g in gate_names if g not in supported]
-            gate_names = [g for g in gate_names if g in supported]
-            if skipped:
-                self.log("SKIP", f"gates without a --root parameter cannot run on a fixture: {skipped}")
-        self.log("VERIFY", f"running {gate_names} against {self.repo_root}", gates=gate_names)
-
-        attempt = 0
+    def loop(self, gate_names: list[str], resumed: bool = False) -> dict:
+        attempt = self.state.get("attempts", 0)
         while True:
             attempt += 1
-            results = run_gates(gate_names, self.repo_root if self.repo_root.resolve() != ROOT.resolve() else None)
-            self.state["gates"].append({"attempt": attempt, "results": results})
+            results = self.verify_once(attempt, gate_names)
             failed = [r for r in results if r["status"] in ("FAIL", "TIMEOUT")]
-            for result in results:
-                print(f"             {result['gate']:<12} {result['status']:<7} exit={result.get('exit_code')}")
             if not failed:
-                self.state["status"] = "passed" if attempt == 1 else "recovered"
-                self.log("PASS", f"all {len(results)} gate(s) green on attempt {attempt}")
+                if self.state["agent_fixes"]:
+                    self.state["status"] = "recovered_agent"
+                    self.log("PASS", f"all {len(results)} gate(s) green after an agent fix (attempt {attempt})")
+                else:
+                    self.state["status"] = "passed" if attempt == 1 else "recovered"
+                    self.log("PASS", f"all {len(results)} gate(s) green on attempt {attempt}")
                 break
 
             first = failed[0]
-            output = "\n".join(first.get("output_tail", []))
+            output = "\n".join(first.get("output_all") or first.get("output_tail", []))
             signature = failure_signature(first["gate"], output)
-            self.log(
-                "FAILURE",
-                f"{first['gate']} exited {first.get('exit_code')}",
-                signature=signature,
-                output=first.get("output_tail", []),
-            )
+            failure = {
+                "attempt": attempt,
+                "gate": first["gate"],
+                "exit_code": first.get("exit_code"),
+                "signature": signature,
+                "failed_count": len(failed),
+                "output_tail": first.get("output_tail", []),
+                "failure_text": f"{first['gate']} {output}".replace("\n", " ")[:1200],
+                "class": recovery_mod.classify(output)["class"],
+            }
+            self.state["failures"].append(failure)
+            self.log("FAILURE", f"{first['gate']} exited {first.get('exit_code')}",
+                     signature=signature, output=first.get("output_tail", []))
 
             if signature in self.state["loop_guard"]["seen_signatures"]:
                 self.state["loop_guard"]["prevented"] = True
-                self.state["status"] = "loop_prevented"
-                self.log("HALT", f"identical failure seen before ({signature}); not retrying")
+                if self.state["agent_fixes"]:
+                    self.state["status"] = "exhausted"
+                    self.log("HALT", f"identical failure after an agent fix ({signature}); "
+                                     "nothing measurable moved, so no further round is spent")
+                else:
+                    self.state["status"] = "loop_prevented"
+                    self.log("HALT", f"identical failure seen before ({signature}); not retrying")
                 break
             self.state["loop_guard"]["seen_signatures"].append(signature)
 
-            if attempt > self.max_repairs:
-                self.state["status"] = "needs_human"
-                self.log("HALT", f"{self.max_repairs} repair attempt(s) exhausted")
-                break
+            # progress check after an agent fix, before anything else is spent
+            if self.state["agent_fixes"]:
+                previous = self.state["failures"][-2] if len(self.state["failures"]) > 1 else failure
+                verdict = recovery_mod.measure(previous, failure)
+                self.state["progress"].append(verdict)
+                self.log("PROGRESS", "measured against the previous failure", measured=verdict["reasons"])
+                if not verdict["progress"]:
+                    self.state["status"] = "exhausted"
+                    self.log("HALT", "no measurable progress after the agent fix; stopping instead of retrying")
+                    break
+                if len(self.state["recovery"]) >= self.max_rounds:
+                    self.state["status"] = "exhausted"
+                    self.log("HALT", f"{self.max_rounds} agent round(s) already used")
+                    break
+                failure["progress"] = verdict
 
-            # 4. REROUTE on the real failure text
-            failure_text = " ".join(
-                [first["gate"], output.replace("\n", " ")]
-            )[:600]
-            recovery_names, recovery_loaded = self.route(failure_text, "recovery")
-            self.log(
-                "REROUTE",
-                "failure routed again",
-                skills=recovery_names,
-                loaded=[s.path for s in recovery_loaded],
-            )
+            # reroute on the real failure text
+            recovery_names, recovery_loaded = self.route(failure["failure_text"], "recovery")
+            self.log("REROUTE", "failure routed again", skills=recovery_names,
+                     loaded=[s.path for s in recovery_loaded])
 
-            # 5. CORRECT - only known strategies, only outside the repository
-            if not self.auto_repair:
-                self.state["status"] = "needs_human"
-                self.log("HALT", "no --auto-repair: fix is an agent's job, failure + route recorded")
-                break
-            if self.repo_root.resolve() == ROOT.resolve():
-                self.state["status"] = "needs_human"
-                self.log("HALT", "refusing to auto-edit the repository itself")
-                break
+            # deterministic repairs, only known ones, only on a fixture
+            if attempt <= self.max_repairs:
+                changes = self.apply_known_repairs(output)
+                if changes:
+                    self.state["repairs"].append({"attempt": attempt, "changes": changes})
+                    self.log("CORRECT", f"{len(changes)} file change(s)", changes=[
+                        f"{c['file']}: {c.get('from', '')}{c.get('added', '')} {c['why']}" for c in changes])
+                    self.log("REVERIFY", f"attempt {attempt + 1}")
+                    continue
 
-            changes: list[dict] = []
-            for strategy in REPAIRS:
-                changes.extend(strategy(self.repo_root, output))
-            if not changes:
-                self.state["status"] = "needs_human"
-                self.log("HALT", "no known repair strategy matched this failure")
-                break
-            self.state["repairs"].append({"attempt": attempt, "changes": changes})
-            self.log("CORRECT", f"{len(changes)} file change(s)", changes=[
-                f"{c['file']}: {c.get('from', '')}{c.get('added', '')} {c['why']}" for c in changes
-            ])
+            # no mechanical repair: brief an agent instead of stopping dead
+            self.open_recovery(failure, len(self.state["recovery"]) + 1, failure.get("progress"))
+            self.state["status"] = "agent_recovery"
+            break
+        return self.finish()
 
-            # 6. REVERIFY - the loop re-runs the same gates, no shortcuts
-            self.log("REVERIFY", f"attempt {attempt + 1}")
-
-        self.state["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-        self.state["attempts"] = attempt
+    def resume_with_fix(self, fix: dict) -> dict:
+        packets = self.state.get("recovery") or []
+        if not packets:
+            self.state["status"] = "needs_human"
+            self.log("HALT", "no recovery packet in this checkpoint; nothing to resume with a fix")
+            return self.finish()
+        packet = packets[-1]
+        verdict = recovery_mod.assess_fix(self.repo_root, packet, fix)
         self.log(
-            "DONE",
-            f"status={self.state['status']}",
-            note="functional behaviour still unproven; see skills_verify summary",
+            "AGENTFIX",
+            f"agent fix for packet {packet['id']}: {len(verdict['changed'])} file(s) changed",
+            files=verdict["changed"] or ["none"],
+            root_cause=fix.get("root_cause", "")[:200],
+            justification=fix.get("justification", "")[:240],
+            research=[r.get("url", "") for r in fix.get("research", [])] or ["none cited"],
         )
+        self.state["agent_fixes"].append({"packet": packet["id"], "fix": fix, "verdict": verdict,
+                                          "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())})
+        if not verdict["accept"]:
+            self.state["status"] = "refused_unsafe_fix"
+            self.log("REFUSE", "fix rejected before any verification ran",
+                     violations=[f"{v['rule']}: {v.get('detail', '')}" for v in verdict["violations"]])
+            return self.finish()
+        self.log("REVERIFY", f"attempt {self.state.get('attempts', 1) + 1} after the agent fix")
+        return self.loop(self.state["gate_selection"]["gates"], resumed=True)
+
+    def finish(self) -> dict:
+        self.state["finished_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        self.log("DONE", f"status={self.state['status']}",
+                 note="functional behaviour still unproven; see skills_verify summary")
         return self.state
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run route -> load -> verify -> recover -> checkpoint.")
-    parser.add_argument("--task", required=True)
-    parser.add_argument("--paths", nargs="*", default=[])
+    parser.add_argument("--task", help="what you are about to do")
+    parser.add_argument("--paths", nargs="*", default=[], help="files you will touch")
     parser.add_argument("--repo-root", default=str(ROOT), help="tree to verify (a fixture, not the repo)")
     parser.add_argument("--checkpoint", default="docs/evidence/pipeline-last-run.json")
     parser.add_argument("--auto-repair", action="store_true", help="apply known repairs; refused on the repo itself")
-    parser.add_argument("--max-repairs", type=int, default=3)
+    parser.add_argument("--max-repairs", type=int, default=3, help="deterministic repair attempts")
+    parser.add_argument("--max-rounds", type=int, default=3, help="agent-assisted recovery rounds")
+    parser.add_argument("--gate", action="append", default=[], help="override gate selection (repeatable)")
+    parser.add_argument("--evidence-dir", default=None, help="where recovery packets are written")
+    parser.add_argument("--resume", metavar="CHECKPOINT", help="continue a run from its checkpoint")
+    parser.add_argument("--agent-fix", metavar="FIX_JSON", help="the agent's recorded fix, with --resume")
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args()
 
-    repo_root = Path(args.repo_root).resolve()
-    if args.auto_repair and repo_root == ROOT.resolve():
-        print("refused: --auto-repair only applies to a fixture root, never to this repository.", file=sys.stderr)
+    if bool(args.resume) != bool(args.agent_fix):
+        print("refused: --resume and --agent-fix go together.", file=sys.stderr)
         return 2
 
-    run = Run(
-        task=args.task,
-        paths=args.paths,
-        repo_root=repo_root,
-        checkpoint=ROOT / args.checkpoint,
-        auto_repair=args.auto_repair,
-        max_repairs=args.max_repairs,
-    )
-    state = run.run()
-    if args.json:
-        print(json.dumps(state, indent=2))
+    if args.resume:
+        checkpoint = Path(args.resume)
+        if not checkpoint.is_file():
+            print(f"refused: no checkpoint at {checkpoint}", file=sys.stderr)
+            return 2
+        state = json.loads(checkpoint.read_text(encoding="utf-8"))
+        fix = json.loads(Path(args.agent_fix).read_text(encoding="utf-8"))
+        run = Run(
+            task=state.get("task", ""),
+            paths=state.get("paths", []),
+            repo_root=Path(state.get("repo_root", ROOT)).resolve(),
+            checkpoint=checkpoint,
+            auto_repair=False,
+            max_repairs=args.max_repairs,
+            max_rounds=args.max_rounds,
+            evidence_dir=Path(args.evidence_dir) if args.evidence_dir else None,
+            state=state,
+        )
+        done = run.resume_with_fix(fix)
     else:
-        print(f"\ncheckpoint: {args.checkpoint}")
-        print(f"status: {state['status']} after {state.get('attempts', 0)} attempt(s)")
-    return 0 if state["status"] in ("passed", "recovered") else 1
+        if not args.task:
+            print("refused: --task is required unless you are resuming with --resume/--agent-fix.",
+                  file=sys.stderr)
+            return 2
+        repo_root = Path(args.repo_root).resolve()
+        if args.auto_repair and repo_root == ROOT.resolve():
+            print("refused: --auto-repair only applies to a fixture root, never to this repository.",
+                  file=sys.stderr)
+            return 2
+        run = Run(
+            task=args.task,
+            paths=args.paths,
+            repo_root=repo_root,
+            checkpoint=Path(args.checkpoint),
+            auto_repair=args.auto_repair,
+            max_repairs=args.max_repairs,
+            max_rounds=args.max_rounds,
+            evidence_dir=Path(args.evidence_dir) if args.evidence_dir else None,
+            gate_override=args.gate,
+        )
+        done = run.run()
+
+    if args.json:
+        print(json.dumps(done, indent=2))
+    else:
+        print(f"\ncheckpoint: {args.checkpoint if not args.resume else args.resume}")
+        print(f"status: {done['status']} after {done.get('attempts', 0)} attempt(s)")
+        if done["status"] == "agent_recovery" and done.get("recovery"):
+            print(f"packet: {done['recovery'][-1]['path']}")
+    return EXIT_CODES.get(done["status"], 1)
+
+
+EXIT_CODES = {
+    "passed": 0,
+    "recovered": 0,
+    "recovered_agent": 0,
+    "agent_recovery": 3,
+    "refused_unsafe_fix": 2,
+    "needs_human": 1,
+    "loop_prevented": 1,
+    "exhausted": 1,
+    "running": 1,
+}
 
 
 if __name__ == "__main__":

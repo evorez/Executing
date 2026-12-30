@@ -1,0 +1,7 @@
+# PROVENANCE: synthesized from the GitHub Actions job-log and check-run annotation format. NOT
+# captured from a run here (this sandbox cannot read job logs; it reads check-run annotations).
+Run evorez/Executing#52474717161 — job guard-compile — step "Compile debug Kotlin" — failure
+##[error]Process completed with exit code 1.
+##[error]Annotation: app/src/main/java/in/evorez/executing/MainActivity.kt:71:9 — unresolved reference: AppLanguageStore
+Waiting for a runner to pick up this job...
+The job running on runner GitHub Actions 4 has exceeded the maximum execution time of 60 minutes. Timed out after 3600s

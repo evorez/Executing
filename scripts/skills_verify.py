@@ -39,6 +39,9 @@ class Gate:
     proves: str
     kind: str  # static | docs | audit | ci
     slow: bool = False
+    # A gate that only means something on a fixture tree. On the repository it is skipped, because
+    # "no check.py here" is not a passing check.
+    requires_root: bool = False
     # Gates that accept `--root` can be pointed at a fixture tree. Gates that cannot are skipped
     # rather than silently run against the wrong files.
     root_flag: str | None = None
@@ -88,6 +91,26 @@ GATES: tuple[Gate, ...] = (
         "known Kotlin/Compose traps are triaged, not silently present",
         "audit",
         slow=True,
+    ),
+    Gate(
+        "fixture",
+        [sys.executable, "scripts/fixture_gate.py"],
+        "a fixture's own check runs and reports its real exit code (demonstration only, proves nothing about app/)",
+        "static",
+        root_flag="--root",
+        requires_root=True,
+    ),
+    Gate(
+        "hook",
+        [sys.executable, "scripts/pipeline_hook_verify.py"],
+        "the UserPromptSubmit hook wiring runs the configured command and never claims activation",
+        "static",
+    ),
+    Gate(
+        "recovery",
+        [sys.executable, "scripts/test_agent_recovery.py"],
+        "the agent-assisted loop classifies, briefs, audits fixes, and refuses cheats",
+        "static",
     ),
     Gate(
         "router",
@@ -143,6 +166,8 @@ class Result:
 def run_gate(gate: Gate, timeout: int, repo_root: Path | None = None) -> Result:
     started = time.monotonic()
     command = list(gate.command)
+    if repo_root is None and gate.requires_root:
+        return Result(gate, "SKIP", None, 0.0, "", f"{gate.name} only runs on a fixture (--repo-root)")
     if repo_root is not None:
         if gate.root_flag is None:
             return Result(gate, "SKIP", None, 0.0, "", f"{gate.name} has no {repo_root} parameter")
@@ -286,7 +311,11 @@ def main() -> int:
         target.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
         print(f"\nwrote {args.write}")
 
-    return 0 if all(r.status == "PASS" for r in results) else 1
+    # A skip is not a failure: a gate that cannot run on this tree said so out loud. Only a real
+    # FAIL/TIMEOUT, or a run where nothing executed at all, is a non-zero exit.
+    if any(r.status in ("FAIL", "TIMEOUT") for r in results):
+        return 1
+    return 0 if any(r.status == "PASS" for r in results) else 2
 
 
 if __name__ == "__main__":

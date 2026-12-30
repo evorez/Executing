@@ -1,0 +1,7 @@
+# PROVENANCE: synthesized from documented Android lifecycle exception text. NOT captured from a run.
+FATAL EXCEPTION: main
+Process: in.evorez.executing, PID: 4821
+java.lang.IllegalStateException: LifecycleOwner in.evorez.executing.MainActivity@a1b2c3 is attempting to navigate while it is destroyed
+	at androidx.navigation.NavController.navigate(NavController.kt:1722)
+	at in.evorez.executing.ui.navigation.ExecutingAppShellKt$ExecutingAppShell$1.invoke(ExecutingAppShell.kt:88)
+Caused by: android.os.TransactionTooLargeException: data parcel size 1048576 bytes

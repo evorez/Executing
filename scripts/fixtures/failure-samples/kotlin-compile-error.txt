@@ -1,0 +1,11 @@
+# PROVENANCE: synthesized from the documented kotlinc/Gradle console format (kotlinc `e:` lines,
+# `> Task :app:compileDebugKotlin FAILED`). NOT captured from a run in this repo: this sandbox has no
+# JDK, so no Kotlin compile output can be produced here. Treated as a format sample only.
+> Task :app:compileDebugKotlin FAILED
+e: file:///home/runner/work/Executing/app/src/main/java/in/evorez/executing/ui/screens/focus/FocusScreen.kt:214:37 Unresolved reference: streakBadge
+e: file:///home/runner/work/Executing/app/src/main/java/in/evorez/executing/ui/screens/focus/FocusScreen.kt:215:44 Type mismatch: inferred type is String but Int was expected
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.

@@ -40,8 +40,31 @@ retrying it. `--auto-repair` refuses to run against this repository — trials u
 self-tests are gates themselves (`--gate router`, `--gate pipeline`).
 
 A `UserPromptSubmit` hook (`.claude/settings.json` → `scripts/pipeline_hook.py`) routes a new prompt
-before planning. The script is tested; hook activation is harness-dependent and is not proven from
-this sandbox.
+before planning. `python3 scripts/pipeline_hook_verify.py` runs the configured command with the real
+payload and checks the route and the exit code; **activation inside a live harness is unverified** —
+no harness exists in this sandbox, and the script says so rather than claiming a fire.
+
+### Agent-assisted recovery — `scripts/recovery.py`
+
+Two mechanical repairs exist (one-typo resource reference, undefined string). Everything else now
+ends at `agent_recovery` (exit 3) with a packet, not at `needs_human`:
+
+```bash
+python3 scripts/skills_run.py --resume docs/evidence/<task>.json --agent-fix fix.json
+```
+
+The packet holds the failure class, the real failing output, the skills already loaded and the ones
+the failure routes to, the analysis commands that ran with their exit codes, the files and symbols
+they touched, the official docs for that class, and what that class forbids. `fix.json` records
+`justification`, `root_cause`, `files`, `research`, `evidence` **and the edit is audited against a
+sha256 snapshot before verification**: a changed test, `.github/` file or gate script, an undeclared
+change, a deletion, or a banned token (`fallbackToDestructiveMigration`, `@Ignore`, `@Suppress(`,
+`continue-on-error: true`) is `refused_unsafe_fix` (exit 2) and the gates do not run.
+
+Nine classes: `kotlin_compile`, `gradle_dependency`, `compose_ui`, `lifecycle_crash`, `unit_test`,
+`resource`, `db_migration`, `performance`, `ci`. The loop continues only while progress is measurable
+(new signature, fewer failures); the same signature after a fix is `exhausted`, not a retry. Tests:
+`python3 scripts/test_agent_recovery.py`. Evidence: `docs/evidence/agent-recovery-demo.log`.
 
 ```
 Understand → Analyse → Inspect → Select skills → Read skills → Research (only if the repo cannot

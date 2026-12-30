@@ -1,0 +1,28 @@
+# PROVENANCE: captured from a real run in this repository on 2026-12-24 (not synthesized).
+# COMMAND: cd scripts/fixtures/broken-unit-test && python3 check.py
+
+test_streak_counts_only_the_final_run (__main__.StreakLogicTest.test_streak_counts_only_the_final_run) ... FAIL
+test_three_completed_days_in_a_row (__main__.StreakLogicTest.test_three_completed_days_in_a_row) ... FAIL
+
+======================================================================
+FAIL: test_streak_counts_only_the_final_run (__main__.StreakLogicTest.test_streak_counts_only_the_final_run)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Executing/scripts/fixtures/broken-unit-test/src/test/test_streak_logic.py", line 15, in test_streak_counts_only_the_final_run
+    self.assertEqual(2, current_streak([True, True, False, True, True]))
+AssertionError: 2 != 1
+
+======================================================================
+FAIL: test_three_completed_days_in_a_row (__main__.StreakLogicTest.test_three_completed_days_in_a_row)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/user/Executing/scripts/fixtures/broken-unit-test/src/test/test_streak_logic.py", line 12, in test_three_completed_days_in_a_row
+    self.assertEqual(3, current_streak([True, True, True]))
+AssertionError: 3 != 1
+
+----------------------------------------------------------------------
+Ran 2 tests in 0.001s
+
+FAILED (failures=2)
+
+exit 1

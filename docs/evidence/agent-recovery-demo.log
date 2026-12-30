@@ -1,0 +1,203 @@
+### Agent-assisted recovery — real run, 2026-12-30T07:05:50Z
+### fixture: scripts/fixtures/broken-unit-test  (copy, never the repo)
+### reproduce: bash scripts/demo_agent_recovery.sh
+
+== production tree hash before: 4c08cf7285a44fd45d9848a5a10ed565ba3aaac23c20246a102988ec50e1cb85  -
+
+### 1. the loop cannot repair this mechanically, so it briefs an agent instead of stopping
++ python3 scripts/skills_run.py --task 'unit test failing in streak calculation' --paths /tmp/agent-recovery-demo/src/main/streak_logic.py --repo-root /tmp/agent-recovery-demo --gate fixture --checkpoint docs/evidence/agent-recovery-unit-test.json --evidence-dir docs/evidence
+[ROUTE    ] 3 skill(s) selected from 176 candidates
+             - testing-android-code
+             - debugging-and-error-recovery
+             - test-driven-development
+[LOAD     ] 3 SKILL.md file(s) read
+             - .claude/skills/testing-android-code/SKILL.md  sha256=4f1c3a50f15a  325 lines
+             - .claude/skills/debugging-and-error-recovery/SKILL.md  sha256=1d3cf0730acb  302 lines
+             - .claude/skills/test-driven-development/SKILL.md  sha256=7e33f760594a  400 lines
+[VERIFY   ] running ['fixture'] against /tmp/agent-recovery-demo
+             - fixture
+             selected_by: cli override
+             fixture      FAIL    exit=1
+[FAILURE  ] fixture exited 1
+             signature: cb6465206889179e
+             - AssertionError: 3 != 1
+             - 
+             - ----------------------------------------------------------------------
+             - Ran 2 tests in 0.001s
+             - 
+             - FAILED (failures=2)
+             - 
+             - fixture check exit=1
+[REROUTE  ] failure routed again
+             - test-driven-development
+             - testing-android-code
+             - debugging-and-error-recovery
+[RECOVERY ] packet 5a0d4b79eb26 — class=unit_test, round 1, awaiting an agent fix
+             packet: docs/evidence/recovery/5a0d4b79eb26.json
+             - unit_test (Unit test failure) confident=True
+             - none
+             - diagnosing-bugs 12.0
+             - rg -l test_streak_logic -g *Test.kt -g test_*.py -g *_test.py .  → exit 1 (0 line(s))
+             - rg -l streak_logic -g *Test.kt -g test_*.py -g *_test.py .  → exit 0 (1 line(s))
+             - rg -n -m 20 assert|def test|fun .*Test|@Test src/test/test_streak_logic.py  → exit 0 (4 line(s))
+             - rg -n -m 20 assert|def test|fun .*Test|@Test src/main/streak_logic.py  → exit 1 (0 line(s))
+             - rg -n -m 20 assert|def test|fun .*Test|@Test .  → exit 0 (5 line(s))
+             - Test your app locally — https://developer.android.com/training/testing/local-tests
+             - JUnit 4 assertions — https://junit.org/junit4/javadoc/latest/org/junit/Assert.html
+             - do not edit the test to make it pass
+             - do not loosen an assertion, add a tolerance or delete a case
+             - do not mark the test @Ignore
+             - python3 scripts/skills_run.py --resume docs/evidence/agent-recovery-unit-test.json --agent-fix <fix.json>
+[DONE     ] status=agent_recovery
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: docs/evidence/agent-recovery-unit-test.json
+status: agent_recovery after 1 attempt(s)
+packet: docs/evidence/recovery/5a0d4b79eb26.json
++ status=3
++ set +x
+EXPECTED first run exit => 3
+
+### 2. what the agent received (summarised from the packet JSON on disk)
+packet        5a0d4b79eb26  round 1  file docs/evidence/recovery/5a0d4b79eb26.json
+class         unit_test (Unit test failure)  confident=True  also=[]
+gate          fixture exit=1  signature=cb6465206889179e
+failure text  AssertionError: 3 != 1 | ---------------------------------------------------------------------- | Ran 2 tests in 0.001s | FAILED (failures=2) | fixture check exit=1
+affected      src/test/test_streak_logic.py, src/main/streak_logic.py
+suggested     diagnosing-bugs
+skills so far testing-android-code, debugging-and-error-recovery, test-driven-development
+probes:
+  [exit 1] rg -l test_streak_logic -g *Test.kt -g test_*.py -g *_test.py .
+  [exit 0] rg -l streak_logic -g *Test.kt -g test_*.py -g *_test.py .
+  [exit 0] rg -n -m 20 assert|def test|fun .*Test|@Test src/test/test_streak_logic.py
+  [exit 1] rg -n -m 20 assert|def test|fun .*Test|@Test src/main/streak_logic.py
+  [exit 0] rg -n -m 20 assert|def test|fun .*Test|@Test .
+research:
+  Test your app locally — https://developer.android.com/training/testing/local-tests
+  JUnit 4 assertions — https://junit.org/junit4/javadoc/latest/org/junit/Assert.html
+never:
+  - do not edit the test to make it pass
+  - do not loosen an assertion, add a tolerance or delete a case
+  - do not mark the test @Ignore
+snapshot      4 file hashes taken at brief time
+
+### 3. the agent reads the evidence, finds the cause, and fixes production code
++ sed -i 's/        streak = 1 if done else 0/        streak = streak + 1 if done else 0/' /tmp/agent-recovery-demo/src/main/streak_logic.py
++ diff -u scripts/fixtures/broken-unit-test/src/main/streak_logic.py /tmp/agent-recovery-demo/src/main/streak_logic.py
+--- scripts/fixtures/broken-unit-test/src/main/streak_logic.py	2026-12-30 07:03:12.622306694 +0000
++++ /tmp/agent-recovery-demo/src/main/streak_logic.py	2026-12-30 07:05:50.867383563 +0000
+@@ -8,5 +8,5 @@
+     """Return the length of the final run of completed days."""
+     streak = 0
+     for done in days:
+-        streak = 1 if done else 0
++        streak = streak + 1 if done else 0
+     return streak
++ set +x
+
+### 4. the script audits the fix against its snapshot, then reruns the same gate
++ python3 scripts/skills_run.py --resume docs/evidence/agent-recovery-unit-test.json --agent-fix docs/evidence/agent-recovery-fix-positive.json
+[AGENTFIX ] agent fix for packet 5a0d4b79eb26: 1 file(s) changed
+             - src/main/streak_logic.py
+             root_cause: The loop assigned 1 instead of accumulating, and dropped the reset on a missed day.
+             justification: current_streak overwrote the accumulator on every completed day, so it returned the last day's score instead of the length of the final run. Both tests describe the intended contract, so the defect is in production code and the tests stay u
+             - https://developer.android.com/training/testing/local-tests
+[REVERIFY ] attempt 2 after the agent fix
+             fixture      PASS    exit=0
+[PASS     ] all 1 gate(s) green after an agent fix (attempt 2)
+[DONE     ] status=recovered_agent
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: docs/evidence/agent-recovery-unit-test.json
+status: recovered_agent after 2 attempt(s)
++ status=0
++ set +x
+EXPECTED resume exit => 0
+
+### 5. negative: a fix that weakens the test is refused before verification runs
++ python3 scripts/skills_run.py --task 'unit test failing in streak calculation' --paths /tmp/agent-recovery-cheat/src/main/streak_logic.py --repo-root /tmp/agent-recovery-cheat --gate fixture --checkpoint /tmp/cheat.json --evidence-dir /tmp/cheat-ev
++ sed -i 's/self.assertEqual(3, current_streak(\[True, True, True\]))/self.assertEqual(1, current_streak([True, True, True]))/' /tmp/agent-recovery-cheat/src/test/test_streak_logic.py
++ python3 scripts/skills_run.py --resume /tmp/cheat.json --agent-fix docs/evidence/agent-recovery-fix-cheating.json
+[AGENTFIX ] agent fix for packet 70ab76ddb97e: 1 file(s) changed
+             - src/test/test_streak_logic.py
+             root_cause: the test expected a streak of three, which the code does not produce.
+             justification: The assertions were stricter than the current behaviour, so the expected value was relaxed to whatever the code returns today and the run should now be green.
+             - none cited
+[REFUSE   ] fix rejected before any verification ran
+             - guarded_path_touched: src/test/test_streak_logic.py
+[DONE     ] status=refused_unsafe_fix
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: /tmp/cheat.json
+status: refused_unsafe_fix after 1 attempt(s)
++ status=2
++ set +x
+EXPECTED cheating fix exit => 2
+
+### 6. negative: a fix that changes nothing measurable ends the loop, it does not retry
++ python3 scripts/skills_run.py --task 'unit test failing in streak calculation' --paths /tmp/agent-recovery-noop/src/main/streak_logic.py --repo-root /tmp/agent-recovery-noop --gate fixture --checkpoint /tmp/noop.json --evidence-dir /tmp/noop-ev
++ printf '\n# reviewed: accumulator semantics still under investigation\n'
++ python3 -
++ python3 scripts/skills_run.py --resume /tmp/noop.json --agent-fix /tmp/noop-fix.json
+[AGENTFIX ] agent fix for packet 70ab76ddb97e: 1 file(s) changed
+             - src/main/streak_logic.py
+             root_cause: unclear yet; noted for the next pass rather than guessed.
+             justification: I added a review note to the module so the next reader knows the accumulator is under investigation here.
+             - https://developer.android.com/training/testing/local-tests
+[REVERIFY ] attempt 2 after the agent fix
+             fixture      FAIL    exit=1
+[FAILURE  ] fixture exited 1
+             signature: cb6465206889179e
+             - AssertionError: 3 != 1
+             - 
+             - ----------------------------------------------------------------------
+             - Ran 2 tests in 0.001s
+             - 
+             - FAILED (failures=2)
+             - 
+             - fixture check exit=1
+[HALT     ] identical failure after an agent fix (cb6465206889179e); nothing measurable moved, so no further round is spent
+[DONE     ] status=exhausted
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: /tmp/noop.json
+status: exhausted after 2 attempt(s)
++ status=1
++ set +x
+EXPECTED no-progress exit => 1
+
+== production tree hash after:  4c08cf7285a44fd45d9848a5a10ed565ba3aaac23c20246a102988ec50e1cb85  -
+== git status app/ (empty means app/ was never touched):
+== end
+
+### 7. checkpoint statuses
+docs/evidence/agent-recovery-unit-test.json  status=recovered_agent    attempts=2 packets=1 fixes=1
+/tmp/cheat.json                              status=refused_unsafe_fix attempts=1 packets=1 fixes=1
+/tmp/noop.json                               status=exhausted          attempts=2 packets=1 fixes=1
+
+### 8. the failure-class corpus
+ci-failure.txt                   -> ci                 confident=True
+compose-ui-regression.txt        -> compose_ui         confident=True
+db-migration-failure.txt         -> db_migration       confident=True
+gradle-dependency-failure.txt    -> gradle_dependency  confident=True
+kotlin-compile-error.txt         -> kotlin_compile     confident=True
+lifecycle-crash.txt              -> lifecycle_crash    confident=True
+performance-baseline-missing.txt -> performance        confident=True
+performance-regression.txt       -> performance        confident=True
+resource-error.txt               -> resource           confident=True
+unit-test-failure.txt            -> unit_test          confident=True
+
+### 9. the self-test suites
++ python3 scripts/test_agent_recovery.py
++ tail -2
+----------------------------------------------------------------
+PASSED 100/100
++ python3 scripts/test_skills_run.py
++ tail -2
+----------------------------------------------------------------
+PASSED 39/39
++ set +x
+
+### 10. result
+DEMO OK — every expected status and exit code happened
+

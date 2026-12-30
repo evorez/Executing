@@ -111,12 +111,15 @@ check("source fixture untouched",
       "a11y_clsoe" in (ROOT / "scripts/fixtures/broken-res-ref/app/src/main/java/in/evorez/executing/Fixture.kt").read_text())
 check("no hardcoded success flag", state.get("functional_proof") is False)
 
-print("\nscenario 2 - unrepairable defect")
+print("\nscenario 2 - unrepairable defect (no mechanical strategy: it must brief an agent)")
 fixture2 = copy_fixture("unrepairable-drawable")
 checkpoint2 = Path(tempfile.mkdtemp(prefix="cp2-")) / "run.json"
 state2 = run_pipeline(fixture2, "missing drawable resource reference in a composable", True, checkpoint2)
-check("run exits 1", state2["_exit"] == 1, str(state2["_exit"]))
-check("status is needs_human", state2["status"] == "needs_human", state2["status"])
+check("run exits 3 and asks for an agent", state2["_exit"] == 3, str(state2["_exit"]))
+check("status is agent_recovery, not a dead stop", state2["status"] == "agent_recovery", state2["status"])
+check("a recovery packet was written", bool(state2["recovery"]) and Path(state2["recovery"][0]["path"]).is_file())
+check("packet class is resource", state2["recovery"][0]["failure"]["class"] == "resource",
+      state2["recovery"][0]["failure"]["class"])
 check("no repair was invented", not state2["repairs"], str(state2.get("repairs")))
 check("failure still recorded", any(s["step"] == "FAILURE" for s in state2["steps"]))
 check("recovery route still recorded", any(s["step"] == "REROUTE" for s in state2["steps"]))

@@ -43,11 +43,71 @@ It does exactly this, and prints each step:
 | `REROUTE` | routes **the failure text**, loads the new skill | `routes[].trigger == "recovery"` |
 | `CORRECT` | applies a known repair only when it is provably safe | `repairs[].changes[]`: file, from, to, why |
 | `REVERIFY` | reruns the same gates | `gates[]` attempt 2+ |
-| `HALT` | stops on `max_repairs`, no known repair, or a **repeated signature** | `loop_guard`, `status` |
+| `RECOVERY` | no known repair matched: builds an agent brief (class, evidence, skills, docs) | `recovery[]`, packet JSON under `docs/evidence/recovery/` |
+| `AGENTFIX` | audits a fix the agent declares, against the snapshot taken at brief time | `agent_fixes[].verdict` |
+| `PROGRESS` | compares the new failure with the old one | `progress[]` |
+| `HALT` | stops on `max_repairs`, a **repeated signature**, or a fix that changed nothing | `loop_guard`, `status` |
 
-Status is one of `passed`, `recovered`, `needs_human`, `loop_prevented`. Exit code 0 only for the
-first two. `functional_proof` is always `false`: a green gate says the tree is consistent, never that
-the feature works.
+| Status | Exit | Meaning |
+|---|---|---|
+| `passed` / `recovered` | 0 | green on the first try / after a deterministic repair |
+| `recovered_agent` | 0 | green after an agent fix that was audited, not trusted |
+| `agent_recovery` | 3 | stopped on purpose, with a packet — an agent must act |
+| `refused_unsafe_fix` | 2 | the fix edited tests, CI or a gate, or explained nothing |
+| `exhausted` | 1 | a fix produced no measurable change; the loop will not spin |
+| `loop_prevented` | 1 | same failure twice with no information gained |
+| `needs_human` | 1 | nothing to work with: no skill matched at all |
+
+`functional_proof` is always `false`: a green gate says the tree is consistent, never that the
+feature works.
+
+## 0b. Agent-assisted recovery — when no scripted repair exists
+
+The script knows two repairs: a resource reference one typo away from a real resource, and a string
+used but never defined. Everything else used to end at `needs_human`, which threw away the evidence
+the run had already collected. It now ends at `agent_recovery` with a packet:
+
+```bash
+# 1. the loop stops with evidence, exit 3
+python3 scripts/skills_run.py --task "<do>" --paths <file> --repo-root /tmp/copy \
+  --checkpoint docs/evidence/<task>.json --evidence-dir docs/evidence
+# 2. the agent reads the packet, fixes the cause, records the fix, and the same gates rerun
+python3 scripts/skills_run.py --resume docs/evidence/<task>.json --agent-fix fix.json
+```
+
+The packet (`docs/evidence/recovery/<id>.json`) carries, per failure:
+
+| Field | Content |
+|---|---|
+| `failure` | gate, exit code, signature, **class**, whether the classification is confident |
+| `routes` | skills already loaded (path + sha256) and further skills the failure text routes to |
+| `analysis` | the commands that were run (`rg`, `sed`, `ls`, `gh run list`) with their exit code and output |
+| `affected` | files named by the failure, symbols extracted from it, tests that touch them |
+| `research` | official documentation entry points for that class, with why each matters |
+| `never` | the shortcuts this class forbids — editing the test, silencing the error, deleting the data |
+| `snapshot` | sha256 of every text file at brief time; the fix audit diffs against this |
+
+`fix.json` is small and checkable — `justification`, `root_cause`, `files`, `research`, `evidence`.
+The audit (`assess_fix`) runs **before** any verification and refuses: a changed test file, `.github/`
+or a gate script; a deleted file; a change the fix did not declare; a declared file that did not
+change; no change at all; `fallbackToDestructiveMigration`, `@Ignore`, `@Suppress(`, `--continue`,
+`continue-on-error: true` introduced.
+
+Nine classes are supported, each with its own probes, docs and prohibitions: `kotlin_compile`,
+`gradle_dependency`, `compose_ui`, `lifecycle_crash`, `unit_test`, `resource`, `db_migration`,
+`performance`, `ci`. Classification is two-tier — generic words count 1, class-defining shapes (an
+`R.string.*` reference, `e: ….kt:12`, `AssertionError`) count 3 — because a resource error reading
+"1 unresolved reference(s)" must not be filed as a Kotlin compile error.
+
+**The loop continues only while something moves.** After a fix the script compares failure
+signatures: a new signature, fewer failing gates or a changed exit code is progress, and a new packet
+(round 2, 3, up to `--max-rounds`) is issued with the progress evidence attached. The same signature
+after a fix is `exhausted`, not a retry.
+
+**Who does what, in this mode.** The script classifies, gathers evidence, audits the fix against the
+snapshot, reruns the gates and measures movement. The agent reads the evidence, decides the cause,
+writes the fix and justifies it. Neither half is allowed to claim the other's work: a packet is not a
+fix, and a fix is not a pass until the same gate exits 0.
 
 **Automatic start.** `.claude/settings.json` registers `scripts/pipeline_hook.py` as a
 `UserPromptSubmit` hook: a new prompt is routed before anything is planned, and the route is printed
@@ -76,7 +136,8 @@ python3 scripts/skills_run.py --task "broken string resource reference in a comp
   --paths /tmp/broken-res-ref/app/src/main/java/in/evorez/executing/Fixture.kt \
   --repo-root /tmp/broken-res-ref --auto-repair \
   --checkpoint docs/evidence/pipeline-demo-fixture.json
-python3 scripts/test_skills_run.py     # repairable / unrepairable / loop-guard scenarios
+python3 scripts/test_skills_run.py      # repairable / brief-an-agent / loop-guard
+python3 scripts/test_agent_recovery.py  # positive, partial, cheating, empty, no-progress, 9 classes
 ```
 
 `--auto-repair` is refused (exit 2) when `--repo-root` is this repository. Gates that take no

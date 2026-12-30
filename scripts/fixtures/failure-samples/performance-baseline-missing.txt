@@ -1,0 +1,16 @@
+# PROVENANCE: captured from a real run in this repository on 2026-12-24 (not synthesized).
+# COMMAND: python3 scripts/final_audit.py   (exit 1; excerpt around the failing row)
+
+| No OCR / camera-analysis dependency is declared | PASS | none |
+| Bundled assets stay well inside the 50 MB ceiling | PASS | assets 883 KiB · res 5015 KiB (largest contributors: library 862 KiB) |
+| No runBlocking in shipped code (it parks whatever thread calls it) | PASS | clean |
+| No Thread.sleep in shipped code (use coroutine delay instead) | PASS | clean |
+| Room never allows main-thread queries | PASS | clean |
+| Every UI bitmap decode downsamples with inSampleSize | PASS | clean |
+| A baseline profile ships (startup + scroll warm-up) | **FAIL** | no baseline-prof.txt — owner/emulator task, needs a device run to generate |
+
+## What this does *not* cover
+
+- Runtime behaviour (token storage at rest, Android Keystore use, biometric gate) — Robolectric
+
+SUMMARY: 1 audit row failed — baseline profile missing
