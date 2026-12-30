@@ -49,6 +49,14 @@ recorded in `docs/evidence/hook-activation.jsonl`).
 
 `bash scripts/recheck.sh` runs every gate, the three self-test suites and the hook wiring in one go.
 
+**Lumina and Mochi are frozen.** `python3 scripts/theme_integrity.py` fingerprints their owned screens,
+their palette builders and every shared line that names them, and fails the `theme` gate on drift; the
+only way past it is `--reaffirm "<reason>"`, which records the reason in
+`docs/theme-integrity-baseline.json`. The same run measures whether the eligible editions still differ
+on independent design dimensions (colour, alpha, radii, motion, nav container, owned screens,
+geometry) and fails if the weakest pair collapses below the recorded floor. See
+`docs/edition-design-matrix.md`.
+
 **UI debt is measured, not guessed.** `python3 scripts/ui_audit.py` counts four things the compiler
 cannot see — hardcoded English copy, raw `Color(0x…)` in chrome, interactive icon buttons under the
 48dp touch target, and gradients fading to `Color.Transparent` — against

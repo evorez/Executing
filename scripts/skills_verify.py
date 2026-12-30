@@ -101,6 +101,12 @@ GATES: tuple[Gate, ...] = (
         requires_root=True,
     ),
     Gate(
+        "theme",
+        [sys.executable, "scripts/theme_integrity.py"],
+        "Lumina/Mochi sources untouched and no eligible edition pair collapsed below the identity baseline",
+        "static",
+    ),
+    Gate(
         "ui",
         [sys.executable, "scripts/ui_audit.py"],
         "no new UI debt against the recorded baseline (hardcoded copy, raw chrome colour, touch target)",

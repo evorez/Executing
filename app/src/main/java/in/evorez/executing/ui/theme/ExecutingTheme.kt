@@ -3,9 +3,7 @@ package `in`.evorez.executing.ui.theme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -230,13 +228,11 @@ fun ExecutingTheme(
 
     // P16 iOS base appearance: Material's 28dp sheet/dialog steps are the loudest "Android" tell
     // left in the chrome, so the theme hands out the UIKit band instead.
-    val shapes = Shapes(
-        extraSmall = RoundedCornerShape(ExecutingRadii.sm),
-        small = RoundedCornerShape(ExecutingRadii.sm),
-        medium = RoundedCornerShape(ExecutingRadii.card),
-        large = ExecutingIOS.sheetShape(),
-        extraLarge = ExecutingIOS.dialogShape()
-    )
+    // Now edition-aware: the radius band is part of an edition's identity instead of a constant
+    // every edition shared. Lumina and Mochi resolve to EditionGeometries.Legacy — the values this
+    // block used to hardcode — so their sheets and dialogs are bit-for-bit what they rendered before.
+    val geometry = EditionGeometries.forEdition(resolved.edition)
+    val shapes = geometry.toShapes()
 
     val densityTokens = androidx.compose.runtime.remember(settings.cardDensity) {
         ExecutingDensityTokens.forDensity(settings.cardDensity)
@@ -255,7 +251,8 @@ fun ExecutingTheme(
         LocalMotionPolicy provides motionPolicy,
         LocalReduceMotion provides effectiveReduceMotion,
         LocalExecutingHaptics provides hapticsController,
-        LocalExecutingDensity provides densityTokens
+        LocalExecutingDensity provides densityTokens,
+        LocalEditionGeometry provides geometry
     ) {
         MaterialTheme(
             colorScheme = materialScheme,
