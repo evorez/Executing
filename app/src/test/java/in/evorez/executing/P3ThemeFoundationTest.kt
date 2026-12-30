@@ -1,6 +1,7 @@
 package `in`.evorez.executing
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.google.common.truth.Truth.assertThat
 import `in`.evorez.executing.data.preferences.AppSettings
@@ -67,7 +68,14 @@ class P3ThemeFoundationTest {
         assertThat(light.accent).isEqualTo(sapphire)
         assertThat(light.isDark).isFalse()
         assertThat(light.surface).isEqualTo(Color(0xFFFFFFFF))
-        assertThat(light.background).isEqualTo(Color(0xFFF2F2F7))
+        // Base Appearance light: white cells on a cool-neutral canvas. The canvas moved a few points
+        // darker (#F2F2F7 → #F1F2F5) so the card/background step clears 1.12:1 instead of 1.06:1 —
+        // cards now read as surfaces rather than as paper the same shade as the page.
+        assertThat(light.background).isEqualTo(Color(0xFFF1F2F5))
+        assertThat(light.surface.luminance()).isGreaterThan(light.background.luminance())
+        // In light mode a raised card is the same white and earns its depth from the shadow, so the
+        // property worth protecting is the canvas/card step, not an elevation fill.
+        assertThat(light.surfaceMuted.luminance()).isLessThan(light.surface.luminance())
 
         val dark = buildExecutingColors(
             baseAppearance = BaseAppearance.AMOLED,
@@ -75,10 +83,16 @@ class P3ThemeFoundationTest {
             systemIsDark = true
         )
         assertThat(dark.accent).isEqualTo(sapphire)
-        // P16: UIKit three-step dark surface stack (#1C1C1E cards, #2C2C2E raised), never pitch-black cards.
-        assertThat(dark.surface).isEqualTo(Color(0xFF1C1C1E))
-        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF2C2C2E))
+        // P16 intent kept: a three-step dark surface stack on true black chrome, never pitch-black
+        // cards. The steps were retuned (#1C1C1E → #17181C, #2C2C2E → #232529) so each step clears
+        // 1.16:1 instead of 1.08:1 — the old stack was measured to be barely distinguishable.
+        assertThat(dark.surface).isEqualTo(Color(0xFF17181C))
+        assertThat(dark.surfaceElevated).isEqualTo(Color(0xFF232529))
         assertThat(dark.background).isEqualTo(Color(0xFF000000))
+        // The property, not just the literals: a dark stack must step upward.
+        assertThat(dark.surface.luminance()).isGreaterThan(dark.background.luminance())
+        assertThat(dark.surfaceElevated.luminance()).isGreaterThan(dark.surface.luminance())
+        assertThat(dark.surfaceMuted.luminance()).isGreaterThan(dark.surfaceElevated.luminance())
     }
 
     @Test
