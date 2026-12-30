@@ -142,6 +142,7 @@ fun EditionChromeNavBar(
 }
 
 /** Docks a bar the way the rest of the app expects: full width, safe from the gesture pill. */
+@Composable
 private fun Modifier.navDock(
     hostedInExternalPill: Boolean,
     dockedFullWidth: Boolean,
