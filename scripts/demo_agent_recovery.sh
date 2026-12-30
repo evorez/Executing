@@ -81,6 +81,62 @@ status=$?
 set +x
 expect "resume exit" "$status" "0"
 
+note "4b. second class end-to-end: a database migration gap (Kotlin sources, static invariant)"
+DB=/tmp/agent-recovery-db
+rm -rf "$DB" /tmp/db-ev /tmp/db.json
+cp -r scripts/fixtures/broken-db-migration "$DB"
+set -x
+python3 scripts/skills_run.py --task "room database migration missing for version 7" \
+  --paths "$DB/app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt" \
+  --repo-root "$DB" --gate fixture --checkpoint /tmp/db.json --evidence-dir /tmp/db-ev
+status=$?
+set +x
+expect "migration run exit" "$status" "3"
+
+python3 - <<'SUMMARY'
+import json, pathlib
+state = json.loads(pathlib.Path("/tmp/db.json").read_text())
+packet = json.loads(pathlib.Path(state["recovery"][0]["path"]).read_text())
+f = packet["failure"]
+print(f"class         {f['class']} ({f['class_label']}) confident={f['confident']}")
+print("evidence:")
+for probe in packet["analysis"]:
+    print(f"  [exit {probe['exit']}] {probe['command']}")
+print("never:")
+for n in packet["never"]:
+    print(f"  - {n}")
+SUMMARY
+
+python3 - <<'APPLY'
+import json
+import pathlib
+
+target = pathlib.Path("/tmp/agent-recovery-db/app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt")
+text = target.read_text()
+addition = "\n    val MIGRATION_6_7 = object : Migration(6, 7) {\n" \
+           "        override fun migrate(db: SupportSQLiteDatabase) {\n" \
+           "            db.execSQL(\"ALTER TABLE tasks ADD COLUMN archived INTEGER NOT NULL DEFAULT 0\")\n" \
+           "        }\n    }\n\n    val ALL = arrayOf"
+text = text.replace("\n    val ALL = arrayOf", addition).replace("MIGRATION_5_6)", "MIGRATION_5_6, MIGRATION_6_7)")
+target.write_text(text)
+json.dump({
+    "justification": "The @Database version was bumped to 7 while the migration chain stopped at 5->6, so an "
+                     "upgraded install fails at open time with a schema identity mismatch. Adding Migration(6, 7) "
+                     "gives the version step the bump requires, and the change is additive so rows survive.",
+    "root_cause": "A schema version bump shipped without the matching Migration(6, 7) step.",
+    "files": ["app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt"],
+    "research": [{"url": "https://developer.android.com/training/data-storage/room/migrating-db-versions",
+                  "takeaway": "every version step needs a path; destructive fallback deletes user data."}],
+    "evidence": ["check.py before the fix: UNCOVERED version step(s): 6->7 (exit 1)"],
+}, open("/tmp/db-fix.json", "w"))
+APPLY
+
+set -x
+python3 scripts/skills_run.py --resume /tmp/db.json --agent-fix /tmp/db-fix.json
+status=$?
+set +x
+expect "migration resume exit" "$status" "0"
+
 note "5. negative: a fix that weakens the test is refused before verification runs"
 CHEAT_WORK=/tmp/agent-recovery-cheat
 rm -rf "$CHEAT_WORK" /tmp/cheat-ev /tmp/cheat.json
@@ -148,6 +204,27 @@ set -x
 python3 scripts/test_agent_recovery.py | tail -2
 python3 scripts/test_skills_run.py | tail -2
 set +x
+
+note "11. the loop on this repository itself (read-only): a real failure becomes a packet"
+set -x
+python3 scripts/skills_run.py --task "baseline profile missing so the audit gate fails" \
+  --repo-root . --gate audits \
+  --checkpoint docs/evidence/pipeline-repo-audit-failure.json --evidence-dir docs/evidence \
+  > /tmp/repo-audit-run.log 2>&1
+status=$?
+set +x
+expect "repo audit run exit" "$status" "3"
+grep -E "^\[(REVERIFY|RECOVERY|DONE)" /tmp/repo-audit-run.log | head -4
+python3 - <<'SUMMARY'
+import json, pathlib
+state = json.loads(pathlib.Path("docs/evidence/pipeline-repo-audit-failure.json").read_text())
+packet = json.loads(pathlib.Path(state["recovery"][0]["path"]).read_text())
+print(f"class {packet['failure']['class']}  confident={packet['failure']['confident']}  "
+      f"snapshot={len(packet['snapshot'])} files")
+for probe in packet["analysis"]:
+    print(f"  [exit {probe['exit']}] {probe['command'][:100]}")
+print("this is a packet, not a fix: nothing under app/ was written, and the packet says so")
+SUMMARY
 
 note "10. result"
 if [ "$FAILED" -eq 0 ]; then echo "DEMO OK — every expected status and exit code happened"; else echo "DEMO FAILED — $FAILED unexpected result(s)"; fi

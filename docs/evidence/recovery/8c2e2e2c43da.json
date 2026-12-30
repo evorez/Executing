@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "kind": "agent_recovery_packet",
-  "id": "7686c666b2c3",
+  "id": "8c2e2e2c43da",
   "round": 2,
-  "created_at": "2026-12-30T07:05:53Z",
+  "created_at": "2026-12-30T07:30:44Z",
   "task": "unit test failing in streak calculation",
-  "repo_root": "/tmp/rec-partial-tuxn71p1/partial",
+  "repo_root": "/tmp/rec-partial-v53wk492/partial",
   "fixture": true,
   "status": "awaiting_agent_fix",
   "failure": {
@@ -28,28 +28,23 @@
         "strong": true
       },
       {
-        "pattern": "ran \\d+ tests?",
-        "text": "Ran 2 tests",
-        "strong": true
-      },
-      {
         "pattern": "\\bassert(ion)?(error|failed|equals)?\\b",
         "text": "AssertionError",
         "strong": false
       },
       {
         "pattern": "test.*failed\\b",
-        "text": "test_streak_counts_only_the_final_run (__main__.StreakLogicTest.test_streak_counts_only_the_final_run) ... FAIL test_thr",
+        "text": "test_streak_counts_only_the_final_run (__main__.StreakLogicTest.test_streak_counts_only_the_final_run) ... FAIL FAIL: te",
+        "strong": false
+      },
+      {
+        "pattern": "\\bFAILED\\b.*test",
+        "text": "FAILED (failures=1) test_streak_counts_only_the_final_run (__main__.StreakLogicTest.test_streak_counts_only_the_final_ru",
         "strong": false
       },
       {
         "pattern": "failures?=\\d+",
         "text": "failures=1",
-        "strong": false
-      },
-      {
-        "pattern": "ran \\d+ tests?",
-        "text": "Ran 2 tests",
         "strong": false
       },
       {
@@ -89,9 +84,22 @@
     ],
     "suggested_next": [
       {
-        "name": "diagnosing-bugs",
-        "score": 12.0,
-        "reason": ""
+        "name": "debugging-and-error-recovery",
+        "score": 19.07,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "test-driven-development",
+        "score": 19.07,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "testing-android-code",
+        "score": 13.98,
+        "reason": "",
+        "already_loaded": true
       }
     ]
   },
@@ -200,6 +208,7 @@
     "src/main/streak_logic.py": "de56d3d6ab7aab4d8d550b66f638124b4d181340a8eebada900b612649298985",
     "src/test/test_streak_logic.py": "1cc9badb949bb8268aeae6b11ee77118143c63db7a4d4a7d928b759fcd4e7131"
   },
+  "token_baseline": {},
   "handoff": {
     "why_this_exists": "No mechanical repair matched. A script cannot justify a novel fix, so it stops here with evidence instead of guessing.",
     "agent_does": [

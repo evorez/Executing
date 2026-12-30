@@ -42,7 +42,12 @@ self-tests are gates themselves (`--gate router`, `--gate pipeline`).
 A `UserPromptSubmit` hook (`.claude/settings.json` → `scripts/pipeline_hook.py`) routes a new prompt
 before planning. `python3 scripts/pipeline_hook_verify.py` runs the configured command with the real
 payload and checks the route and the exit code; **activation inside a live harness is unverified** —
-no harness exists in this sandbox, and the script says so rather than claiming a fire.
+no harness exists in this sandbox, and the script says so rather than claiming a fire. The live step
+is two commands: run the session with `PIPELINE_HOOK_TRACE=1`, then
+`python3 scripts/pipeline_hook_verify.py --expect-live` (exit 0 only once a `source: harness` fire is
+recorded in `docs/evidence/hook-activation.jsonl`).
+
+`bash scripts/recheck.sh` runs every gate, the three self-test suites and the hook wiring in one go.
 
 ### Agent-assisted recovery — `scripts/recovery.py`
 
@@ -62,7 +67,9 @@ change, a deletion, or a banned token (`fallbackToDestructiveMigration`, `@Ignor
 `continue-on-error: true`) is `refused_unsafe_fix` (exit 2) and the gates do not run.
 
 Nine classes: `kotlin_compile`, `gradle_dependency`, `compose_ui`, `lifecycle_crash`, `unit_test`,
-`resource`, `db_migration`, `performance`, `ci`. The loop continues only while progress is measurable
+`resource`, `db_migration`, `performance`, `ci`. Two are proven end-to-end on fixtures
+(`unit_test`, `db_migration`); the other seven are classification + probes only, because this sandbox
+cannot compile Kotlin, resolve Gradle, run Room or drive a browser. The loop continues only while progress is measurable
 (new signature, fewer failures); the same signature after a fix is `exhausted`, not a retry. Tests:
 `python3 scripts/test_agent_recovery.py`. Evidence: `docs/evidence/agent-recovery-demo.log`.
 

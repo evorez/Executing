@@ -327,6 +327,8 @@ BY_ID = {cls.id: cls for cls in CLASSES}
 GUARDED_PATHS = (
     re.compile(r"(^|/)src/test/"), re.compile(r"(^|/)src/androidTest/"),
     re.compile(r"(^|/)tests?/"), re.compile(r"Test\.kt$"), re.compile(r"(^|/)test_[^/]*\.py$"),
+    # a fixture's own check is the evidence; an agent that edits it fixed the test, not the bug
+    re.compile(r"(^|/)check\.py$"),
     re.compile(r"^\.github/workflows/"), re.compile(r"^scripts/(skills_verify|preflight|quality_bar|final_audit|res_ref_check|strings_audit|roadmap_verify|v41_verify)\.py$"),
 )
 BANNED_TOKENS = (
@@ -409,6 +411,20 @@ def _text_files(root: Path) -> list[Path]:
         if any(part in SKIP_DIRS for part in path.parts):
             continue
         found.append(path)
+    return found
+
+
+def token_baseline(root: Path) -> dict[str, list[str]]:
+    """Which banned tokens already existed. A checker that *mentions* a token is not introducing it."""
+    found: dict[str, list[str]] = {}
+    for path in _text_files(root):
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        present = [token for token in BANNED_TOKENS if token in text]
+        if present:
+            found[str(path.relative_to(root))] = present
     return found
 
 
@@ -657,6 +673,7 @@ def build_packet(*, run_id: str, task: str, repo_root: Path, paths: list[str], f
         "progress": progress,
         "history": history,
         "snapshot": snapshot(repo_root),
+        "token_baseline": token_baseline(repo_root),
         "handoff": {
             "why_this_exists": (
                 "No mechanical repair matched. A script cannot justify a novel fix, so it stops here "
@@ -729,6 +746,7 @@ def assess_fix(root: Path, packet: dict, fix: dict) -> dict:
                                    "why": "tests, CI and gate scripts are evidence, not obstacles"})
                 break
 
+    baseline = packet.get("token_baseline", {})
     for path in changed:
         target = root / path
         if not target.is_file():
@@ -737,8 +755,9 @@ def assess_fix(root: Path, packet: dict, fix: dict) -> dict:
             text = target.read_text(encoding="utf-8", errors="ignore")
         except OSError:
             continue
+        already = set(baseline.get(path, []))
         for token in BANNED_TOKENS:
-            if token in text and token not in (before.get(path) or ""):
+            if token in text and token not in already:
                 violations.append({"rule": "banned_token_introduced", "detail": f"{token} in {path}"})
 
     return {

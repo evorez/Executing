@@ -25,6 +25,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 import sys
 from pathlib import Path
 
@@ -46,9 +47,37 @@ def hook_commands(settings: dict) -> list[str]:
     return commands
 
 
+def trace_dir() -> Path:
+    """Verifier runs write their own trace, never into the repository's evidence file."""
+    path = Path(tempfile.mkdtemp(prefix="hook-verify-"))
+    return path
+
+
+def live_trace_entries(path: Path | None = None) -> list[dict]:
+    """Entries the *harness* wrote, i.e. real fires, not this script's own invocations."""
+    path = path or (ROOT / "docs" / "evidence" / "hook-activation.jsonl")
+    if not path.is_file():
+        return []
+    entries = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            entry = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if entry.get("source") == "harness" and entry.get("routed"):
+            entries.append(entry)
+    return entries
+
+
 def run_hook(command: str, payload: str) -> dict:
     env = dict(os.environ)
     env["CLAUDE_PROJECT_DIR"] = str(ROOT)
+    env["PIPELINE_HOOK_VERIFY"] = "1"
+    env["PIPELINE_HOOK_TRACE"] = "1"
+    env["PIPELINE_HOOK_TRACE_DIR"] = str(trace_dir())
     try:
         proc = subprocess.run(
             ["/bin/sh", "-c", command], cwd=ROOT, input=payload, capture_output=True,
@@ -62,6 +91,10 @@ def run_hook(command: str, payload: str) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify the UserPromptSubmit hook wiring.")
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--expect-live", action="store_true",
+                        help="require at least one hook fire recorded by a real harness session")
+    parser.add_argument("--trace-path", default=None,
+                        help="read activation evidence from this file instead of docs/evidence")
     args = parser.parse_args()
 
     checks: list[dict] = []
@@ -109,20 +142,38 @@ def main() -> int:
         checks.append({"check": "sample route output", "ok": True,
                        "detail": routed_payload[:400], "informational": True})
 
+    trace_file = Path(args.trace_path) if args.trace_path else (ROOT / "docs" / "evidence" / "hook-activation.jsonl")
+    live = live_trace_entries(trace_file)
     checks.append({
+        "check": "live harness activation recorded",
+        "ok": bool(live),
+        "live": True,
+        "detail": (f"{len(live)} harness fire(s) recorded in {trace_file.relative_to(ROOT) if trace_file.is_relative_to(ROOT) else trace_file}; "
+                   f"last route {live[-1].get('route')} at {live[-1].get('at')}" if live else
+                   "no harness fire recorded. Open one session with PIPELINE_HOOK_TRACE=1 in this repo, "
+                   "submit any prompt of 12+ characters, then rerun with --expect-live."),
+        "informational": not args.expect_live,
+        "live": True,
+    })
+
+    if not args.expect_live:
+        checks.append({
         "check": "live harness activation",
         "ok": False,
         "informational": True,
         "detail": ("unverified: no agent harness is installed in this sandbox, so no live prompt "
                    "could be submitted. The wiring above ran for real; whether a harness fires it "
                    "needs one session inside the harness."),
-    })
+        })
     return report(checks, args.json)
 
 
 def report(checks: list[dict], as_json: bool) -> int:
-    wiring = [c for c in checks if not c.get("informational")]
+    wiring = [c for c in checks if not c.get("informational") and not c.get("live")]
     failed = [c for c in wiring if not c["ok"]]
+    live_required = [c for c in checks if c.get("live") and not c.get("informational")]
+    live_missing = [c for c in live_required if not c["ok"]]
+    live_ok = [c for c in checks if c.get("live") and c["ok"]]
     if as_json:
         print(json.dumps({"checks": checks, "wiring_ok": not failed,
                           "activation": "unverified", "functional_proof": False}, indent=2))
@@ -134,9 +185,16 @@ def report(checks: list[dict], as_json: bool) -> int:
                 print(f"     {entry['detail']}")
         print()
         print(f"wiring: {'OK' if not failed else 'FAILED'}")
-        print("activation: unverified (no harness in this environment)")
-        print("exit 0 means the wiring runs, never that a harness fired it.")
-    return 0 if not failed else 1
+        if live_ok and not live_missing:
+            print(f"activation: RECORDED — {live_ok[0]['detail']}")
+        elif live_missing:
+            print("activation: MISSING — no harness fire recorded yet (see the note above)")
+        else:
+            print("activation: unverified (no harness in this environment)")
+        print("exit 0 means the wiring runs; only a recorded fire means a harness fired it.")
+    if failed or live_missing:
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

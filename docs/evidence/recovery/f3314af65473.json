@@ -1,17 +1,17 @@
 {
   "schema": 1,
   "kind": "agent_recovery_packet",
-  "id": "e7477ecaa5a2",
-  "round": 2,
-  "created_at": "2026-12-30T07:06:09Z",
+  "id": "f3314af65473",
+  "round": 1,
+  "created_at": "2026-12-30T07:30:41Z",
   "task": "unit test failing in streak calculation",
-  "repo_root": "/tmp/rec-partial-pem9_tlj/partial",
+  "repo_root": "/tmp/agent-recovery-demo",
   "fixture": true,
   "status": "awaiting_agent_fix",
   "failure": {
     "gate": "fixture",
     "exit_code": 1,
-    "signature": "f7825f9c8ba94da3",
+    "signature": "cb6465206889179e",
     "class": "unit_test",
     "class_label": "Unit test failure",
     "confident": true,
@@ -24,12 +24,7 @@
       },
       {
         "pattern": "failures?=\\d+",
-        "text": "failures=1",
-        "strong": true
-      },
-      {
-        "pattern": "ran \\d+ tests?",
-        "text": "Ran 2 tests",
+        "text": "failures=2",
         "strong": true
       },
       {
@@ -43,28 +38,28 @@
         "strong": false
       },
       {
-        "pattern": "failures?=\\d+",
-        "text": "failures=1",
+        "pattern": "\\bFAILED\\b.*test",
+        "text": "FAILED (failures=2) test_streak_counts_only_the_final_run (__main__.StreakLogicTest.test_streak_counts_only_the_final_ru",
         "strong": false
       },
       {
-        "pattern": "ran \\d+ tests?",
-        "text": "Ran 2 tests",
+        "pattern": "failures?=\\d+",
+        "text": "failures=2",
         "strong": false
       },
       {
         "pattern": "\\d+ != \\d+",
-        "text": "2 != 5",
+        "text": "2 != 1",
         "strong": false
       }
     ],
     "output_tail": [
-      "AssertionError: 2 != 5",
+      "AssertionError: 3 != 1",
       "",
       "----------------------------------------------------------------------",
-      "Ran 2 tests in 0.000s",
+      "Ran 2 tests in 0.001s",
       "",
-      "FAILED (failures=1)",
+      "FAILED (failures=2)",
       "",
       "fixture check exit=1"
     ]
@@ -89,9 +84,22 @@
     ],
     "suggested_next": [
       {
-        "name": "diagnosing-bugs",
-        "score": 12.0,
-        "reason": ""
+        "name": "debugging-and-error-recovery",
+        "score": 19.07,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "test-driven-development",
+        "score": 19.07,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "testing-android-code",
+        "score": 13.99,
+        "reason": "",
+        "already_loaded": true
       }
     ]
   },
@@ -172,23 +180,10 @@
     "do not loosen an assertion, add a tolerance or delete a case",
     "do not mark the test @Ignore"
   ],
-  "progress": {
-    "progress": true,
-    "reasons": [
-      "failure signature changed"
-    ],
-    "from": "cb6465206889179e",
-    "to": "f7825f9c8ba94da3"
-  },
+  "progress": null,
   "history": [
     {
       "attempt": 1,
-      "failed": [
-        "fixture"
-      ]
-    },
-    {
-      "attempt": 2,
       "failed": [
         "fixture"
       ]
@@ -197,9 +192,10 @@
   "snapshot": {
     "README.md": "0af45d8585285e0446568a8453a7eea2129c8d0dc4a87e1a881f2a156d9b3c6c",
     "check.py": "fe1b3d910cc9682e57f59f528a7bea699c692e8d949dcc24c1057aa81aaabb50",
-    "src/main/streak_logic.py": "de56d3d6ab7aab4d8d550b66f638124b4d181340a8eebada900b612649298985",
+    "src/main/streak_logic.py": "cb3bc6b9fda50dff77df3bf008f324967e58f00ed333eac73c6d113452f12aa0",
     "src/test/test_streak_logic.py": "1cc9badb949bb8268aeae6b11ee77118143c63db7a4d4a7d928b759fcd4e7131"
   },
+  "token_baseline": {},
   "handoff": {
     "why_this_exists": "No mechanical repair matched. A script cannot justify a novel fix, so it stops here with evidence instead of guessing.",
     "agent_does": [

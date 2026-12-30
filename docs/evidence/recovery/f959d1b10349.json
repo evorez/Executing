@@ -1,17 +1,17 @@
 {
   "schema": 1,
   "kind": "agent_recovery_packet",
-  "id": "138a347ff9a9",
+  "id": "f959d1b10349",
   "round": 1,
-  "created_at": "2026-12-30T07:05:56Z",
+  "created_at": "2026-12-30T07:30:48Z",
   "task": "missing drawable resource reference in a composable",
-  "repo_root": "/tmp/fixture-unrepairable-drawable-fdrm6z_8/unrepairable-drawable",
+  "repo_root": "/tmp/fixture-unrepairable-drawable-mf429_z5/unrepairable-drawable",
   "fixture": true,
   "status": "awaiting_agent_fix",
   "failure": {
     "gate": "res_refs",
     "exit_code": 1,
-    "signature": "b47fc3332ae90491",
+    "signature": "e42b42c2df90c94d",
     "class": "resource",
     "class_label": "Android resource error",
     "confident": true,
@@ -57,14 +57,14 @@
         "sha256": "b0c37f89eefad9919e9e13500987861d6aca71d6dcb172dcb33d72da27ccb02f"
       },
       {
-        "name": "executing-design-system",
-        "path": ".claude/skills/executing-design-system/SKILL.md",
-        "sha256": "ced783a679a726d631fda2e3a393aabc4e31476c533a85fc6667d2970d97228e"
-      },
-      {
         "name": "ui-ux-pro-max",
         "path": ".claude/skills/ui-ux-pro-max/SKILL.md",
         "sha256": "da9076af213b8cf93043cd80501dc45845713e9ba83dec2c1b4bdf797188e6df"
+      },
+      {
+        "name": "executing-design-system",
+        "path": ".claude/skills/executing-design-system/SKILL.md",
+        "sha256": "ced783a679a726d631fda2e3a393aabc4e31476c533a85fc6667d2970d97228e"
       },
       {
         "name": "test-driven-development",
@@ -74,9 +74,22 @@
     ],
     "suggested_next": [
       {
+        "name": "executing-design-system",
+        "score": 19.36,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "ui-ux-pro-max",
+        "score": 17.17,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
         "name": "android-design-guidelines",
-        "score": 17.35,
-        "reason": ""
+        "score": 16.62,
+        "reason": "",
+        "already_loaded": false
       }
     ]
   },
@@ -149,6 +162,7 @@
     "app/src/main/res/drawable/ic_ok.xml": "76bd17c02fd43d8edcc70d0bc40bff01987a85a94b0f128cbf6a47fe1b4525ad",
     "app/src/main/res/values/strings.xml": "8962d79eeabf5b43a1e8835fb1c3d401085dcf4fbacdb09640de1c3807ec4509"
   },
+  "token_baseline": {},
   "handoff": {
     "why_this_exists": "No mechanical repair matched. A script cannot justify a novel fix, so it stops here with evidence instead of guessing.",
     "agent_does": [

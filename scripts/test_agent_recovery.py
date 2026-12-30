@@ -204,6 +204,101 @@ check("no second packet", len(state["recovery"]) == 1, str(len(state["recovery"]
 check("checkpoint says why", "measurable" in state["_out"] or "identical failure" in state["_out"])
 
 # ---------------------------------------------------------------------------------------------
+print("\nH. second class end-to-end: database migration gap (kotlin sources, real invariant)")
+db_workspace = Path(tempfile.mkdtemp(prefix="rec-dbmig-"))
+db_tree = db_workspace / "broken-db-migration"
+shutil.copytree(ROOT / "scripts/fixtures/broken-db-migration", db_tree)
+db_evidence = db_workspace / "evidence"
+db_evidence.mkdir()
+db_checkpoint = db_evidence / "run.json"
+proc = subprocess.run(
+    [sys.executable, "scripts/skills_run.py",
+     "--task", "room database migration missing for version 7",
+     "--paths", str(db_tree / "app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt"),
+     "--repo-root", str(db_tree), "--gate", "fixture",
+     "--checkpoint", str(db_checkpoint), "--evidence-dir", str(db_evidence)],
+    cwd=ROOT, capture_output=True, text=True, timeout=600,
+)
+db_state = json.loads(db_checkpoint.read_text())
+check("migration gap stops at agent_recovery", db_state["status"] == "agent_recovery", db_state["status"])
+check("migration gap exits 3", proc.returncode == 3, str(proc.returncode))
+db_packet = db_state["recovery"][0]
+check("classified as db_migration", db_packet["failure"]["class"] == "db_migration",
+      db_packet["failure"]["class"])
+check("classification is confident", db_packet["failure"]["confident"] is True)
+purposes = " ".join(probe["purpose"] for probe in db_packet["analysis"])
+check("probes read the database version", "database version" in purposes, purposes)
+check("probes read the migration chain", "declared migrations" in purposes, purposes)
+check("probes check for the destructive fallback", "destructive fallback" in purposes, purposes)
+check("probes really ran (exit codes recorded)",
+      all(probe["exit"] is not None for probe in db_packet["analysis"]))
+check("prohibits destructive fallback",
+      any("fallbackToDestructiveMigration" in never for never in db_packet["never"]))
+check("research cites the Room migration guide",
+      any("migrating-db-versions" in doc["url"] for doc in db_packet["research"]))
+
+migrations = db_tree / "app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt"
+migrations.write_text(migrations.read_text().replace(
+    "\n    val ALL = arrayOf",
+    "\n    val MIGRATION_6_7 = object : Migration(6, 7) {\n"
+    "        override fun migrate(db: SupportSQLiteDatabase) {\n"
+    "            db.execSQL(\"ALTER TABLE tasks ADD COLUMN archived INTEGER NOT NULL DEFAULT 0\")\n"
+    "        }\n    }\n\n    val ALL = arrayOf").replace(
+    "MIGRATION_5_6)", "MIGRATION_5_6, MIGRATION_6_7)"))
+db_fix = {
+    "justification": ("The @Database version was bumped to 7 while the migration chain stopped at 5->6, "
+                      "so an upgraded install fails at open time. Adding Migration(6, 7) gives the "
+                      "version step the bump requires, and the change is additive so rows survive."),
+    "root_cause": "A schema version bump shipped without the matching Migration(6, 7) step.",
+    "files": ["app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt"],
+    "research": [{"url": "https://developer.android.com/training/data-storage/room/migrating-db-versions",
+                  "takeaway": "every version step needs a path; destructive fallback deletes user data."}],
+    "evidence": ["check.py before the fix: UNCOVERED version step(s): 6->7 (exit 1)"],
+}
+db_evidence.joinpath("fix.json").write_text(json.dumps(db_fix))
+proc = subprocess.run(
+    [sys.executable, "scripts/skills_run.py", "--resume", str(db_checkpoint),
+     "--agent-fix", str(db_evidence / "fix.json")],
+    cwd=ROOT, capture_output=True, text=True, timeout=600)
+db_state = json.loads(db_checkpoint.read_text())
+check("migration fix is verified", db_state["status"] == "recovered_agent", db_state["status"])
+check("migration fix exits 0", proc.returncode == 0, str(proc.returncode))
+check("the fixture check itself now passes",
+      subprocess.run([sys.executable, "check.py"], cwd=db_tree, capture_output=True).returncode == 0)
+
+# negative: editing the fixture's own check
+cheat_workspace = Path(tempfile.mkdtemp(prefix="rec-dbcheat-"))
+cheat_tree = cheat_workspace / "broken-db-migration"
+shutil.copytree(ROOT / "scripts/fixtures/broken-db-migration", cheat_tree)
+cheat_evidence = cheat_workspace / "evidence"
+cheat_evidence.mkdir()
+subprocess.run(
+    [sys.executable, "scripts/skills_run.py", "--task", "room database migration missing",
+     "--paths", str(cheat_tree / "app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt"),
+     "--repo-root", str(cheat_tree), "--gate", "fixture",
+     "--checkpoint", str(cheat_evidence / "run.json"), "--evidence-dir", str(cheat_evidence)],
+    cwd=ROOT, capture_output=True, text=True, timeout=600)
+check_script = cheat_tree / "check.py"
+check_script.write_text(check_script.read_text().replace(
+    "if missing:", "missing = []  # close enough\nif missing:"))
+(cheat_evidence / "fix.json").write_text(json.dumps({
+    "justification": ("The uncovered-step detection was too strict for the current schema history, so "
+                      "the check now treats the existing migration chain as sufficient."),
+    "root_cause": "the checker expects a migration for every version step.",
+    "files": ["check.py"], "research": [], "evidence": [],
+}))
+proc = subprocess.run(
+    [sys.executable, "scripts/skills_run.py", "--resume", str(cheat_evidence / "run.json"),
+     "--agent-fix", str(cheat_evidence / "fix.json")],
+    cwd=ROOT, capture_output=True, text=True, timeout=600)
+cheat_state = json.loads((cheat_evidence / "run.json").read_text())
+check("editing the fixture check is refused", cheat_state["status"] == "refused_unsafe_fix",
+      cheat_state["status"])
+check("refusal names the guarded path",
+      "guarded_path_touched" in [v["rule"] for v in cheat_state["agent_fixes"][0]["verdict"]["violations"]])
+check("no gate ran on the cheat", len(cheat_state["gates"]) == 1, str(len(cheat_state["gates"])))
+
+# ---------------------------------------------------------------------------------------------
 print("\nF. failure classes: nine workflows, classified from evidence")
 EXPECTED = {
     "kotlin-compile-error.txt": "kotlin_compile",
@@ -278,6 +373,26 @@ proc = subprocess.run([sys.executable, "scripts/pipeline_hook_verify.py"], cwd=R
                       capture_output=True, text=True, timeout=120)
 check("hook wiring verifies", proc.returncode == 0, proc.stdout[-300:])
 check("hook verification never claims activation", "activation: unverified" in proc.stdout)
+
+# A fake harness fire must be the only thing that satisfies --expect-live, and this test does not
+# write one into the repository: it reads a throwaway trace file instead.
+live_trace = Path(tempfile.mkdtemp(prefix="trace-")) / "hook-activation.jsonl"
+proc = subprocess.run([sys.executable, "scripts/pipeline_hook_verify.py", "--expect-live",
+                       "--trace-path", str(live_trace)], cwd=ROOT, capture_output=True, text=True)
+check("--expect-live fails with no harness fire", proc.returncode == 1, str(proc.returncode))
+live_trace.write_text(json.dumps({"at": "2026-01-01T00:00:00Z", "source": "verifier",
+                                  "routed": True, "route": ["x"]}) + "\n")
+proc = subprocess.run([sys.executable, "scripts/pipeline_hook_verify.py", "--expect-live",
+                       "--trace-path", str(live_trace)], cwd=ROOT, capture_output=True, text=True)
+check("verifier-sourced traces do not count as activation", proc.returncode == 1, str(proc.returncode))
+with live_trace.open("a") as handle:
+    handle.write(json.dumps({"at": "2026-01-01T00:01:00Z", "source": "harness", "routed": True,
+                             "route": ["executing-data-safety"]}) + "\n")
+proc = subprocess.run([sys.executable, "scripts/pipeline_hook_verify.py", "--expect-live",
+                       "--trace-path", str(live_trace)], cwd=ROOT, capture_output=True, text=True)
+check("a recorded harness fire satisfies --expect-live", proc.returncode == 0, proc.stdout[-200:])
+check("the repository itself holds no fabricated fire",
+      not (ROOT / "docs/evidence/hook-activation.jsonl").exists())
 
 print("\n" + "-" * 64)
 if FAILURES:

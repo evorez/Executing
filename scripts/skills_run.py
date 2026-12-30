@@ -165,8 +165,11 @@ def run_gates(names: list[str], repo_root: Path | None, timeout: int = 900) -> l
                 "seconds": round(result.seconds, 2),
                 "proves": result.gate.proves,
                 "output_tail": result.tail.splitlines()[-8:],
-                # the tail is for humans; classification and analysis read more of the real output
-                "output_all": result.tail.splitlines()[-120:],
+                # the tail is for humans; classification and analysis read more of the real output.
+                # Gates such as final_audit print their failing row early and their caveats last, so
+                # the head matters as much as the tail.
+                "output_all": result.tail.splitlines()[-400:],
+                "output_head": result.tail.splitlines()[:60],
                 "skipped_reason": result.skipped_reason,
             }
         )
@@ -403,7 +406,11 @@ class Run:
                               "score": round(getattr(hit, "score", 0.0), 2),
                               "reason": getattr(hit, "reason", "")})
         known = {item["name"] for item in self.state["loaded_skills"]}
-        suggested = [item for item in suggested if item["name"] not in known]
+        for item in suggested:
+            item["already_loaded"] = item["name"] in known
+        # keep the list visible even when everything routed is already loaded: "nothing new" is
+        # itself information, and an empty field looks like a bug
+        suggested = suggested[:3]
         packet = recovery_mod.build_packet(
             run_id=self.state["started_at"],
             task=self.task,
@@ -431,7 +438,9 @@ class Run:
             packet=packet["path"],
             classification=[f"{packet['failure']['class']} ({packet['failure']['class_label']}) confident={packet['failure']['confident']}"],
             also_matching=packet["failure"]["also_matching"] or ["none"],
-            suggested_skills=[f"{s['name']} {s['score']}" for s in suggested] or ["none left to try"],
+            suggested_skills=[f"{s['name']} {s['score']}"
+                              + (" (already loaded)" if s.get("already_loaded") else "")
+                              for s in suggested] or ["router found nothing new for this failure"],
             evidence=[f"{p['command']}  → exit {p['exit']} ({p.get('lines', 0)} line(s))"
                       for p in packet["analysis"]],
             research=[f"{d['title']} — {d['url']}" for d in packet["research"]],
@@ -472,8 +481,13 @@ class Run:
                 break
 
             first = failed[0]
-            output = "\n".join(first.get("output_all") or first.get("output_tail", []))
+            output = "\n".join((first.get("output_head") or []) + (first.get("output_all") or []))
             signature = failure_signature(first["gate"], output)
+            # A long gate output hides its failing row in the middle: pick the signal lines out
+            # explicitly instead of truncating whatever happened to come first.
+            signals = [line.strip() for line in output.splitlines()
+                       if re.search(r"fail|error|exception|missing|unresolved|mismatch|crash|denied",
+                                    line, re.I)][:24]
             failure = {
                 "attempt": attempt,
                 "gate": first["gate"],
@@ -481,7 +495,8 @@ class Run:
                 "signature": signature,
                 "failed_count": len(failed),
                 "output_tail": first.get("output_tail", []),
-                "failure_text": f"{first['gate']} {output}".replace("\n", " ")[:1200],
+                "failure_text": (f"{first['gate']} " + " ".join(signals) + " " +
+                                 output.replace("\n", " ")[:800])[:4000],
                 "class": recovery_mod.classify(output)["class"],
             }
             self.state["failures"].append(failure)

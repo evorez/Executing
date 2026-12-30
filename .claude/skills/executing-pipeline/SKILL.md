@@ -93,6 +93,18 @@ or a gate script; a deleted file; a change the fix did not declare; a declared f
 change; no change at all; `fallbackToDestructiveMigration`, `@Ignore`, `@Suppress(`, `--continue`,
 `continue-on-error: true` introduced.
 
+Two classes are now proven end-to-end on fixtures, not only classified:
+`broken-unit-test` (the test is the contract, the fix belongs in `src/main`) and `broken-db-migration`
+(`@Database(version = 7)` with migrations stopping at `5->6`, which a real static check in the fixture
+detects). The db fixture also proves two guard rules: editing the fixture's own `check.py` is
+`guarded_path_touched`, and adding `fallbackToDestructiveMigration` is `banned_token_introduced`.
+That second rule uses a token **baseline** per file, so a checker that merely *mentions*
+`fallbackToDestructiveMigration` does not trip it.
+
+The remaining seven classes are classification + probes + documentation only: no JDK, no Gradle, no
+emulator and no browser engine exists in this sandbox, so Kotlin/Gradle/Room/Compose/lifecycle/CI
+failures cannot be reproduced here. Do not describe those as verified recovery.
+
 Nine classes are supported, each with its own probes, docs and prohibitions: `kotlin_compile`,
 `gradle_dependency`, `compose_ui`, `lifecycle_crash`, `unit_test`, `resource`, `db_migration`,
 `performance`, `ci`. Classification is two-tier — generic words count 1, class-defining shapes (an
@@ -139,6 +151,8 @@ python3 scripts/skills_run.py --task "broken string resource reference in a comp
 python3 scripts/test_skills_run.py      # repairable / brief-an-agent / loop-guard
 python3 scripts/test_agent_recovery.py  # positive, partial, cheating, empty, no-progress, 9 classes
 ```
+
+Run every check at once with `bash scripts/recheck.sh` (`--all` adds the slow audit gates).
 
 `--auto-repair` is refused (exit 2) when `--repo-root` is this repository. Gates that take no
 `--root` (preflight, strings, quality_bar, roadmap, v41, footguns, audits) report `SKIP` on a fixture
