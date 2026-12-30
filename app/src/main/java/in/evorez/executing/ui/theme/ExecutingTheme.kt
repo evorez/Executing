@@ -69,6 +69,12 @@ object ExecutingTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalExecutingDensity.current
+
+    /** Corner language for the resolved edition. Lumina and Mochi resolve to the legacy band. */
+    val geometry: EditionGeometry
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalEditionGeometry.current
 }
 
 /**
