@@ -56,6 +56,15 @@ needs Material 3; an accessibility complaint needs `android/skills`.
 - `scripts/extract_ui_strings.py`, `scripts/extract_a11y_strings.py` — copy extraction
 - `docs/ROADMAP-CHECKLIST.md` — UI items live under UI/UX Overhaul; tick them only with evidence
 
+## The mechanical half — `scripts/ui_audit.py`
+
+Rules 4, 5, 6 and 9 above are partly checkable without a screen. `python3 scripts/ui_audit.py --list`
+prints every violation, `--write` records the baseline, and the `ui` gate fails only on an increase.
+Lower the baseline as you pay debt down; never raise it to get green.
+
+The audit does not replace the screenshots in rule 3 — it cannot see layout, contrast in situ,
+spacing rhythm or motion. Passing the audit means "no new mechanical debt", nothing more.
+
 ## Evidence required
 
 | Change | Proof |

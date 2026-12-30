@@ -125,7 +125,7 @@ fun DailyQuoteFooter(
                     )
                     if (savedCount > 0) {
                         Text(
-                            text = "Saved ($savedCount)",
+                            text = stringResource(R.string.ui_saved_count, savedCount),
                             style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                             color = colors.accent,
                             modifier = Modifier
@@ -160,8 +160,8 @@ fun DailyQuoteFooter(
                         onClick = {
                             haptics.buttonPress()
                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Daily Quote", quote.text))
-                            Toast.makeText(context, "Quote copied", Toast.LENGTH_SHORT).show()
+                            cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.ui_daily_quote_title), quote.text))
+                            Toast.makeText(context, context.getString(R.string.ui_quote_copied), Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.size(30.dp)
                     ) {
@@ -328,8 +328,8 @@ fun SavedQuotesSheet(
                                             onClick = {
                                                 haptics.buttonPress()
                                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                                cm?.setPrimaryClip(ClipData.newPlainText("Saved Quote", q.text))
-                                                Toast.makeText(context, "Quote copied", Toast.LENGTH_SHORT).show()
+                                                cm?.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.ui_saved_quote_title), q.text))
+                                                Toast.makeText(context, context.getString(R.string.ui_quote_copied), Toast.LENGTH_SHORT).show()
                                             },
                                             modifier = Modifier.size(32.dp)
                                         ) {

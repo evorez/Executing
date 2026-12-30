@@ -101,6 +101,12 @@ GATES: tuple[Gate, ...] = (
         requires_root=True,
     ),
     Gate(
+        "ui",
+        [sys.executable, "scripts/ui_audit.py"],
+        "no new UI debt against the recorded baseline (hardcoded copy, raw chrome colour, touch target)",
+        "static",
+    ),
+    Gate(
         "hook",
         [sys.executable, "scripts/pipeline_hook_verify.py"],
         "the UserPromptSubmit hook wiring runs the configured command and never claims activation",

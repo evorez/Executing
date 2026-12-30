@@ -173,6 +173,10 @@
     <string name="a11y_hide_daily_quotes">रोज़ के कोट छिपाएँ</string>
     <string name="a11y_copy_saved_quote">सेव किया कोट कॉपी करें</string>
     <string name="a11y_remove_saved_quote">सेव किया कोट हटाएँ</string>
+    <string name="ui_daily_quote_title">रोज़ का कोट</string>
+    <string name="ui_quote_copied">कोट कॉपी हो गया</string>
+    <string name="ui_saved_count">सेव (%1$d)</string>
+    <string name="ui_saved_quote_title">सेव किया कोट</string>
     <string name="a11y_remove_priority">प्राथमिकता हटाएँ</string>
     <string name="a11y_navigate_back">पीछे जाएँ</string>
     <string name="a11y_executing_logo">EXECUTING लोगो</string>
@@ -219,6 +223,9 @@
     <string name="a11y_widget_options">विजेट विकल्प</string>
     <string name="a11y_drag_to_resize">खींचकर आकार बदलें</string>
     <string name="a11y_focus">फोकस</string>
+    <string name="a11y_complete_task">%1$s पूरा करें</string>
+    <string name="a11y_focus_task">%1$s पर फ़ोकस करें</string>
+    <string name="a11y_undo_task">%1$s पूर्ववत करें</string>
     <string name="a11y_add_widget_2">विजेट जोड़ें</string>
     <string name="a11y_redo">दोबारा करें</string>
     <string name="a11y_layout_options">लेआउट विकल्प</string>

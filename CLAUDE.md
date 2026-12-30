@@ -49,6 +49,12 @@ recorded in `docs/evidence/hook-activation.jsonl`).
 
 `bash scripts/recheck.sh` runs every gate, the three self-test suites and the hook wiring in one go.
 
+**UI debt is measured, not guessed.** `python3 scripts/ui_audit.py` counts four things the compiler
+cannot see — hardcoded English copy, raw `Color(0x…)` in chrome, interactive icon buttons under the
+48dp touch target, and gradients fading to `Color.Transparent` — against
+`docs/ui-audit-baseline.json`. The gate fails only when a count rises; pay the debt down with
+`--write`. It never sees rendering: **no screenshot, no visual claim**.
+
 ### Agent-assisted recovery — `scripts/recovery.py`
 
 Two mechanical repairs exist (one-typo resource reference, undefined string). Everything else now

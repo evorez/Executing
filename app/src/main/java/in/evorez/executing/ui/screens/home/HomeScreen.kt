@@ -1106,7 +1106,7 @@ fun HomeScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Outlined.Check,
-                                                        contentDescription = "Complete ${task.name}",
+                                                        contentDescription = stringResource(R.string.a11y_complete_task, task.name),
                                                         tint = if (isDone) Color.White else colors.textTertiary,
                                                         modifier = Modifier.size(14.dp)
                                                     )
@@ -1173,7 +1173,7 @@ fun HomeScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Outlined.Timer,
-                                                            contentDescription = "Focus on ${taskEntity.title}",
+                                                            contentDescription = stringResource(R.string.a11y_focus_task, taskEntity.title),
                                                             tint = colors.accent,
                                                             modifier = Modifier.size(16.dp)
                                                         )
@@ -1193,7 +1193,7 @@ fun HomeScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Outlined.Check,
-                                                        contentDescription = "Complete ${taskEntity.title}",
+                                                        contentDescription = stringResource(R.string.a11y_complete_task, taskEntity.title),
                                                         tint = if (isDone) Color.White else colors.textTertiary,
                                                         modifier = Modifier.size(14.dp)
                                                     )
@@ -1501,7 +1501,7 @@ fun HomeScreen(
                                                         ) {
                                                             Icon(
                                                                 imageVector = Icons.Outlined.Check,
-                                                                contentDescription = "Complete ${task.name}",
+                                                                contentDescription = stringResource(R.string.a11y_complete_task, task.name),
                                                                 tint = colors.textTertiary,
                                                                 modifier = Modifier.size(14.dp)
                                                             )
@@ -1597,7 +1597,7 @@ fun HomeScreen(
                                                             ) {
                                                                 Icon(
                                                                     imageVector = Icons.Outlined.Check,
-                                                                    contentDescription = "Undo ${task.name}",
+                                                                    contentDescription = stringResource(R.string.a11y_undo_task, task.name),
                                                                     tint = Color.White,
                                                                     modifier = Modifier.size(14.dp)
                                                                 )
