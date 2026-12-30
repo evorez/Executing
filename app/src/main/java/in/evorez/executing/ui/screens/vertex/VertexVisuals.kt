@@ -79,7 +79,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import `in`.evorez.executing.ui.navigation.EditionNavItem
-import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
+import `in`.evorez.executing.ui.navigation.EditionChromeNavBar
 import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -852,7 +852,7 @@ fun VertexBottomNavBar(
             VertexTab.SETTINGS -> 4
         }
     }
-    EditionSlidingNavBar(
+    EditionChromeNavBar(
         items = items,
         selectedIndex = selectedIndex,
         onSelectIndex = { idx ->

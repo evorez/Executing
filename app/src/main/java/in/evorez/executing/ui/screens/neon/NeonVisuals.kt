@@ -91,7 +91,7 @@ import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.outwardGlassShadow
 import `in`.evorez.executing.ui.navigation.EditionNavItem
-import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
+import `in`.evorez.executing.ui.navigation.EditionChromeNavBar
 import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import `in`.evorez.executing.ui.theme.ExecutingFonts
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -721,7 +721,7 @@ fun NeonBottomNavBar(
             NeonTab.PROFILE -> 0
         }
     }
-    EditionSlidingNavBar(
+    EditionChromeNavBar(
         items = items,
         selectedIndex = selectedIndex,
         onSelectIndex = { idx ->
