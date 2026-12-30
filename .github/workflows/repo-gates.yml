@@ -52,6 +52,12 @@ jobs:
             echo "$code" > "gate-logs/${name}.exit"
             if [ "$code" -ne 0 ]; then
               echo "::error title=Gate failed::$name (exit $code)"
+              # Surface the failing lines as annotations: job logs are not downloadable from every
+              # environment, annotations are.
+              grep -aE "FAIL|FAILED|Traceback|Error|assert" "gate-logs/${name}.log" | tail -8 | \
+                while IFS= read -r line; do
+                  echo "::error title=${name}::$(printf '%s' "$line" | tr -d '\r' | head -c 400)"
+                done
               failed="$failed $name"
             fi
             return 0

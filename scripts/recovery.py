@@ -23,7 +23,9 @@ Exit-code and status vocabulary lives in `skills_run.py`; this module is pure ev
 from __future__ import annotations
 
 import hashlib
+import os
 import re
+import shutil
 import subprocess
 import time
 from dataclasses import dataclass, field
@@ -389,11 +391,70 @@ def classify(text: str) -> dict:
 # Evidence gathering: real commands, real output, recorded verbatim
 # --------------------------------------------------------------------------------------------
 
+def _grep(root: Path, pattern: str, target: str = ".", globs: tuple[str, ...] = (),
+          limit: int = 20) -> dict:
+    """Search with ripgrep when it exists, otherwise with Python.
+
+    CI runners do not all ship `rg`, and a brief that silently collects nothing is worse than a slow
+    one. The recorded `command` always names what actually ran, so the evidence stays checkable.
+    """
+    if shutil.which("rg"):
+        command = ["rg", "-n", "-m", str(limit), "--no-heading", pattern]
+        for glob in globs:
+            command += ["-g", glob]
+        command.append(target)
+        return _sh(command, root, limit=limit)
+    hits: list[str] = []
+    regex = re.compile(pattern)
+    base = root / target
+    files = [base] if base.is_file() else [p for p in sorted(base.rglob("*"))
+                                           if p.is_file() and p.suffix.lower() in TEXT_SUFFIXES][:1200]
+    for path in files:
+        try:
+            lines = path.read_text(encoding="utf-8", errors="ignore").splitlines()
+        except OSError:
+            continue
+        for number, line in enumerate(lines, 1):
+            if regex.search(line):
+                try:
+                    where = path.relative_to(root)
+                except ValueError:
+                    where = path
+                hits.append(f"{where}:{number}:{line.strip()[:160]}")
+                if len(hits) >= limit:
+                    break
+        if len(hits) >= limit:
+            break
+    return {
+        "command": f"python3 -c '<in-process scan>' {pattern} {target}",
+        "exit": 0 if hits else 1,
+        "lines": len(hits),
+        "output": hits[:limit],
+        "tool": "python-fallback",
+    }
+
+
+def _read(root: Path, relative: str, limit: int = 200) -> dict:
+    """First `limit` lines of a file, with sed when present and Python when not."""
+    if shutil.which("sed"):
+        return _sh(["sed", "-n", f"1,{limit}p", relative], root, limit=min(limit, 40))
+    try:
+        lines = (root / relative).read_text(encoding="utf-8", errors="ignore").splitlines()
+    except OSError as exc:
+        return {"command": f"python3 -c '<in-process read>' {relative}", "exit": 1,
+                "output": [str(exc)], "tool": "python-fallback"}
+    return {"command": f"python3 -c '<in-process read>' {relative}", "exit": 0,
+            "lines": min(len(lines), limit), "output": lines[:40], "tool": "python-fallback"}
+
+
 def _sh(command: list[str], cwd: Path, limit: int = 24) -> dict:
     try:
         proc = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=120)
-    except (subprocess.TimeoutExpired, OSError) as exc:
-        return {"command": " ".join(command), "exit": None, "output": [f"<failed: {exc}>"]}
+    except subprocess.TimeoutExpired:
+        return {"command": " ".join(command), "exit": 124, "output": ["<timed out>"]}
+    except OSError as exc:
+        # 127 is what a shell reports for a missing binary; never None, which reads as "unknown"
+        return {"command": " ".join(command), "exit": 127, "output": [f"<cannot run: {exc}>"]}
     lines = [line for line in (proc.stdout or proc.stderr or "").splitlines() if line.strip()]
     return {
         "command": " ".join(command),
@@ -495,107 +556,81 @@ def analyse(root: Path, paths: list[str], failure_text: str, cls: FailureClass) 
 
     if "error_sites" in cls.probes:
         for rel in files[:3]:
-            report["probes"].append({
-                "purpose": f"read the failing site in {rel}",
-                **_sh(["sed", "-n", "1,200p", rel], root, limit=40),
-            })
+            report["probes"].append({"purpose": f"read the failing site in {rel}", **_read(root, rel)})
 
     if "symbols" in cls.probes:
         for symbol in symbols[:4]:
-            report["probes"].append({
-                "purpose": f"where {symbol} is defined and used",
-                **_sh(["rg", "-n", "-m", "12", "--no-heading", "-F", symbol, "."], root, limit=14),
-            })
+            report["probes"].append({"purpose": f"where {symbol} is defined and used",
+                                     **_grep(root, re.escape(symbol), ".", limit=14)})
 
     if "imports" in cls.probes:
         for rel in files[:2]:
-            report["probes"].append({
-                "purpose": f"imports of {rel}",
-                **_sh(["rg", "-n", "^import ", rel], root, limit=20),
-            })
+            report["probes"].append({"purpose": f"imports of {rel}",
+                                     **_grep(root, "^import ", rel, limit=20)})
 
     if "related_tests" in cls.probes:
         for rel in files[:2]:
             stem = Path(rel).stem
-            hit = _sh(["rg", "-l", stem, "-g", "*Test.kt", "-g", "test_*.py", "-g", "*_test.py", "."],
-                      root, limit=10)
+            hit = _grep(root, re.escape(stem), ".", globs=("*Test.kt", "test_*.py", "*_test.py"),
+                        limit=10)
+            hit["command"] = hit["command"].replace("-n -m", "-l -m")
             report["probes"].append({"purpose": f"tests touching {stem}", **hit})
             report["tests"].extend(hit.get("output", [])[:5])
 
     if "dependency_declarations" in cls.probes:
-        report["probes"].append({
-            "purpose": "dependency declarations",
-            **_sh(["rg", "-n", "-m", "40", "implementation|api\\(|ksp\\(|kapt\\(", "-g", "*.gradle.kts", "."],
-                  root, limit=40),
-        })
+        report["probes"].append({"purpose": "dependency declarations",
+                                 **_grep(root, r"implementation|api\(|ksp\(|kapt\(", ".",
+                                         globs=("*.gradle.kts",), limit=40)})
     if "version_catalog" in cls.probes:
-        report["probes"].append({
-            "purpose": "version catalog",
-            **_sh(["rg", "-n", "-m", "40", "=", "gradle/libs.versions.toml"], root, limit=40),
-        })
+        report["probes"].append({"purpose": "version catalog",
+                                 **_grep(root, "=", "gradle/libs.versions.toml", limit=40)})
     if "plugin_versions" in cls.probes:
-        report["probes"].append({
-            "purpose": "plugin and wrapper versions",
-            **_sh(["rg", "-n", "-m", "20", "agp|kotlin|gradle", "-g", "*.toml", "-g", "*.properties", "."],
-                  root, limit=20),
-        })
+        report["probes"].append({"purpose": "plugin and wrapper versions",
+                                 **_grep(root, "agp|kotlin|gradle", ".", globs=("*.toml", "*.properties"),
+                                         limit=20)})
 
     if "state_usage" in cls.probes:
         for rel in files[:2]:
-            report["probes"].append({
-                "purpose": f"state reads in {rel}",
-                **_sh(["rg", "-n", "-m", "20", "remember|derivedStateOf|LaunchedEffect|collectAsState", rel],
-                      root, limit=20),
-            })
+            report["probes"].append({"purpose": f"state reads in {rel}",
+                                     **_grep(root, "remember|derivedStateOf|LaunchedEffect|collectAsState",
+                                             rel, limit=20)})
 
     if "lifecycle_usage" in cls.probes:
         for rel in files[:2]:
-            report["probes"].append({
-                "purpose": f"lifecycle touchpoints in {rel}",
-                **_sh(["rg", "-n", "-m", "20", "lifecycleScope|repeatOnLifecycle|LaunchedEffect|onDestroy|DisposableEffect", rel],
-                      root, limit=20),
-            })
+            report["probes"].append({"purpose": f"lifecycle touchpoints in {rel}",
+                                     **_grep(root, "lifecycleScope|repeatOnLifecycle|LaunchedEffect|onDestroy|DisposableEffect",
+                                             rel, limit=20)})
 
     if "failing_test" in cls.probes or "test_under_test" in cls.probes:
         for rel in files[:2] + ["."]:
-            report["probes"].append({
-                "purpose": f"test code around {rel}",
-                **_sh(["rg", "-n", "-m", "20", "assert|def test|fun .*Test|@Test", rel], root, limit=20),
-            })
+            report["probes"].append({"purpose": f"test code around {rel}",
+                                     **_grep(root, "assert|def test|fun .*Test|@Test", rel, limit=20)})
 
     if "resource_sites" in cls.probes:
         for rel in files[:3]:
-            report["probes"].append({
-                "purpose": f"resource references in {rel}",
-                **_sh(["rg", "-n", "-m", "20", "R\\.(string|drawable|color|font|raw|layout|plurals)\\.", rel],
-                      root, limit=20),
-            })
+            report["probes"].append({"purpose": f"resource references in {rel}",
+                                     **_grep(root, r"R\.(string|drawable|color|font|raw|layout|plurals)\.",
+                                             rel, limit=20)})
     if "resource_definitions" in cls.probes:
-        report["probes"].append({
-            "purpose": "defined resources",
-            **_sh(["rg", "-n", "-m", "40", "<string |<plurals |<dimen |<color ", "-g", "*.xml", "res"], root, limit=40),
-        })
+        report["probes"].append({"purpose": "defined resources",
+                                 **_grep(root, "<string |<plurals |<dimen |<color ", "res",
+                                         globs=("*.xml",), limit=40)})
     if "locale_parity" in cls.probes:
-        report["probes"].append({
-            "purpose": "locale folders",
-            **_sh(["bash", "-lc", "ls -d */ 2>/dev/null | head -20"], root, limit=20),
-        })
+        folders = sorted(p.name for p in (root / "res").glob("values*")) if (root / "res").is_dir() else []
+        report["probes"].append({"purpose": "locale folders", "command": "ls res/values*",
+                                 "exit": 0 if folders else 1, "output": folders[:20]})
 
     if "database_version" in cls.probes:
-        report["probes"].append({
-            "purpose": "database version and schema dir",
-            **_sh(["rg", "-n", "-m", "12", "version = |@Database|exportSchema", "-g", "*.kt", "."], root, limit=12),
-        })
+        report["probes"].append({"purpose": "database version and schema dir",
+                                 **_grep(root, "version = |@Database|exportSchema", ".",
+                                         globs=("*.kt",), limit=12)})
     if "migrations" in cls.probes:
-        report["probes"].append({
-            "purpose": "declared migrations",
-            **_sh(["rg", "-n", "-m", "30", "MIGRATION_|addMigrations|AutoMigration", "-g", "*.kt", "."], root, limit=30),
-        })
+        report["probes"].append({"purpose": "declared migrations",
+                                 **_grep(root, "MIGRATION_|addMigrations|AutoMigration", ".",
+                                         globs=("*.kt",), limit=30)})
     if "destructive_fallback" in cls.probes:
-        report["probes"].append({
-            "purpose": "destructive fallback must be absent",
-            **_sh(["rg", "-n", "fallbackToDestructiveMigration", "."], root, limit=5),
-        })
+        report["probes"].append({"purpose": "destructive fallback must be absent",
+                                 **_grep(root, "fallbackToDestructiveMigration", ".", limit=5)})
 
     if "baseline_profile" in cls.probes:
         exists = (root / "app/src/main/baseline-prof.txt").is_file()
@@ -607,17 +642,15 @@ def analyse(root: Path, paths: list[str], failure_text: str, cls: FailureClass) 
         })
     if "hot_paths" in cls.probes:
         for rel in files[:2]:
-            report["probes"].append({
-                "purpose": f"allocation/state patterns in {rel}",
-                **_sh(["rg", "-n", "-m", "20", "remember|derivedStateOf|forEach|toList\\(\\)|animateItem", rel],
-                      root, limit=20),
-            })
+            report["probes"].append({"purpose": f"allocation/state patterns in {rel}",
+                                     **_grep(root, r"remember|derivedStateOf|forEach|toList\(\)|animateItem",
+                                             rel, limit=20)})
 
     if "workflow_files" in cls.probes:
-        report["probes"].append({
-            "purpose": "workflow files",
-            **_sh(["ls", ".github/workflows"], root, limit=30),
-        })
+        workflows = sorted(p.name for p in (root / ".github" / "workflows").glob("*.yml")) \
+            if (root / ".github" / "workflows").is_dir() else []
+        report["probes"].append({"purpose": "workflow files", "command": "ls .github/workflows",
+                                 "exit": 0 if workflows else 1, "output": workflows[:30]})
     if "recent_ci" in cls.probes:
         report["probes"].append({
             "purpose": "CI state for HEAD (read-only)",
