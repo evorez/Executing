@@ -247,6 +247,14 @@ fun ExecutingTheme(
     // P16: one ripple-free interaction language for the whole app. Components that pass
     // LocalIndication.current explicitly inherit it too; only hand-rolled ripple() calls opt out.
     val iosIndication = androidx.compose.runtime.remember { ExecutingIOS.indication() }
+    // Phase 01 design language: geometry, type and state tints for the rebuilt homes. Resolved
+    // from the edition alone so a screen never picks its own spacing or corner.
+    val editionDesign = androidx.compose.runtime.remember(resolved.edition) {
+        EditionDesignTokensProvider.forEdition(resolved.edition)
+    }
+    val editionStateTints = androidx.compose.runtime.remember(resolved.edition, resolved.isDark) {
+        EditionStateTintProvider.forEdition(resolved.edition, resolved.isDark)
+    }
 
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides scaledDensity,
@@ -258,7 +266,9 @@ fun ExecutingTheme(
         LocalReduceMotion provides effectiveReduceMotion,
         LocalExecutingHaptics provides hapticsController,
         LocalExecutingDensity provides densityTokens,
-        LocalEditionGeometry provides geometry
+        LocalEditionGeometry provides geometry,
+        LocalEditionDesignTokens provides editionDesign,
+        LocalEditionStateTints provides editionStateTints
     ) {
         MaterialTheme(
             colorScheme = materialScheme,
