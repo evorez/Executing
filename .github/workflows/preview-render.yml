@@ -120,6 +120,29 @@ jobs:
           print(json.dumps(manifest, indent=2))
           PY
 
+      - name: Publish render manifest to the job summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import pathlib, hashlib
+          d = pathlib.Path("preview-out")
+          pngs = sorted(d.glob("*.png")) if d.exists() else []
+          print("## Phase 00 — Compose host-side renders\n")
+          print(f"Method: Compose host-side render (Robolectric native graphics, JVM)  ")
+          print(f"Commit: `${{ github.sha }}`  ")
+          print(f"PNGs rendered: **{len(pngs)}**\n")
+          if pngs:
+              print("| File | Size | SHA-256 (first 12) |")
+              print("|---|---|---|")
+              for p in pngs:
+                  digest = hashlib.sha256(p.read_bytes()).hexdigest()[:12]
+                  print(f"| `{p.name}` | {p.stat().st_size:,} B | `{digest}` |")
+          else:
+              print("No PNGs were produced — the render step did not draw.")
+          print("\nHost-side rendering proves layout, type, colour and hierarchy. "
+                "It does **not** prove GPU blur, animation smoothness or device behaviour.")
+          PY
+
       - name: Build mobile-friendly preview gallery
         run: |
           python3 scripts/build_preview_gallery.py \
