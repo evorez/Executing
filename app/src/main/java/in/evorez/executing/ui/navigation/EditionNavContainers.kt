@@ -148,25 +148,20 @@ fun EditionChromeNavBar(
     if (items.isEmpty()) return
     val edition = ExecutingTheme.settings.appEdition
     when (edition) {
-        AppEdition.VERTEX -> EngineNavBar(
-            items, selectedIndex, onSelectIndex, containerColor, containerBorderColor,
-            activeContentColor, inactiveContentColor, modifier, horizontalMargin, navHeight,
-            iconSize, showLabels, hostedInExternalPill, dockedFullWidth
-        )
-        AppEdition.NEON -> EngineNavBar(
-            items, selectedIndex, onSelectIndex, containerColor, containerBorderColor,
-            activeContentColor, inactiveContentColor, modifier, horizontalMargin, navHeight,
-            iconSize, labelFontSize, showLabels, hostedInExternalPill, dockedFullWidth
-        )
-        AppEdition.AURA -> EngineNavBar(
-            items, selectedIndex, onSelectIndex, containerBorderColor,
-            activeContentColor, inactiveContentColor, modifier, horizontalMargin, navHeight,
-            iconSize, showLabels, hostedInExternalPill, dockedFullWidth
-        )
-        AppEdition.CLASSIC -> EngineNavBar(
-            items, selectedIndex, onSelectIndex, containerColor, containerBorderColor,
-            activeContentColor, inactiveContentColor, modifier, horizontalMargin, navHeight,
-            iconSize, showLabels, hostedInExternalPill, dockedFullWidth
+        // All four eligible editions mount the same floating liquid-glass engine and differ only
+        // in the surface treatment resolved inside it (EligibleNavSurfaces.kt). Their geometry,
+        // motion, drag handling and settling are therefore identical by construction.
+        AppEdition.VERTEX, AppEdition.NEON, AppEdition.AURA, AppEdition.CLASSIC -> EngineNavBar(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectIndex = onSelectIndex,
+            modifier = modifier,
+            dockedFullWidth = dockedFullWidth,
+            hostedInExternalPill = hostedInExternalPill,
+            showLabels = showLabels,
+            iconSize = iconSize,
+            labelFontSize = labelFontSize,
+            onInteractionChanged = onInteractionChanged
         )
         // Any edition that is not one of the four redesign targets keeps the untouched Liquid Glass
         // engine. This is not a placeholder for the protected editions — they never reach this
