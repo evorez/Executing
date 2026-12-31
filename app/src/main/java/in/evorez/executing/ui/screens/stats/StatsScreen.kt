@@ -492,8 +492,10 @@ fun StatsScreen(
             // Segmented Weekly | Monthly control — the shared Classic segmented control owns the
             // sliding indicator; a 6dp accent rail was the old per-item fill, which snapped.
             item(key = "period_tabs") {
+                val weeklyLabel = stringResource(R.string.ui_weekly)
+                val monthlyLabel = stringResource(R.string.ui_monthly)
                 ClassicSegmentedControl(
-                    items = remember { listOf(stringResource(R.string.ui_weekly), stringResource(R.string.ui_monthly)) },
+                    items = remember(weeklyLabel, monthlyLabel) { listOf(weeklyLabel, monthlyLabel) },
                     selectedIndex = periodTab,
                     onSelect = { idx ->
                         haptics.segmentSwitch()

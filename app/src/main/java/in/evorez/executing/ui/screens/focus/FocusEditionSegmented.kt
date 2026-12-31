@@ -60,7 +60,7 @@ fun FocusEditionSegmented(
         AppEdition.AURA -> AuraLiquidGlassSegmented(
             items = items,
             selectedIndex = selectedIndex,
-            onSelect = if (enabled) onSelect else {},
+            onSelect = { idx -> if (enabled) onSelect(idx) },
             modifier = modifier,
             enabled = enabled
         )

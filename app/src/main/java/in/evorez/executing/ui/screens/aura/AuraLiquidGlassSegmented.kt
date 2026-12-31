@@ -325,8 +325,9 @@ fun AuraScrollableSegmented(
                         shape = shape
                     )
                     .clickable(
-                        role = Role.Tab,
+                        interactionSource = remember { MutableInteractionSource() },
                         indication = null,
+                        role = Role.Tab,
                         onClick = { onSelect(index) }
                     )
                     .semantics { selected = isActive }

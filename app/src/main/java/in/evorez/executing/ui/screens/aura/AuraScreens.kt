@@ -1794,6 +1794,7 @@ private fun AuraPlannerTab(
 ) {
     val palette = LocalAuraColors.current
     val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
     var mode by rememberSaveable { mutableStateOf(AuraPlannerMode.DAY) }
     val plannerListState = rememberLazyListState()
@@ -2888,6 +2889,7 @@ private fun AuraInsightsTab(
     onShowScoreInfo: () -> Unit,
     onOpenHabitDetail: (Long) -> Unit
 ) {
+    val haptics = LocalExecutingHaptics.current
     val palette = LocalAuraColors.current
     val today = rememberCurrentLocalDate()
     val insightsListState = rememberLazyListState()
