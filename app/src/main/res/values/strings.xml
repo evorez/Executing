@@ -1627,4 +1627,20 @@
     <string name="a11y_aura_tab_planner">Planner tab</string>
     <string name="a11y_aura_tab_insights">Insights tab</string>
     <string name="a11y_aura_tab_focus">Focus tab</string>
+    <string name="ui_monthly">Monthly</string>
+    <string name="ui_daily">Daily</string>
+    <string name="ui_day">Day</string>
+    <string name="ui_week">Week</string>
+    <string name="ui_month">Month</string>
+    <string name="ui_recurring">Recurring</string>
+    <string name="ui_completed">Completed</string>
+    <string name="ui_all_time">All Time</string>
+    <string name="ui_7d">7D</string>
+    <string name="ui_14d">14D</string>
+    <string name="ui_30d">30D</string>
+    <string name="ui_12w">12W</string>
+    <string name="ui_52w">52W</string>
+    <string name="ui_this_week">This Week</string>
+    <string name="ui_30_days">30 Days</string>
+    <string name="ui_90_days">90 Days</string>
 </resources>

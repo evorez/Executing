@@ -136,6 +136,7 @@ import `in`.evorez.executing.domain.engine.HabitStatsSummary
 import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.formatTime12Hour
 import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.ui.components.ClassicSegmentedControl
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
@@ -999,31 +1000,22 @@ private fun LazyListScope.tasksScreenDayItems(
                     horizontalArrangement = Arrangement.Start,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(ExecutingRadii.pill))
-                            .background(colors.surface)
-                            .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill))
-                            .padding(3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        StatusSegmentChip(
-                            label = "Active (${props.activeHabits.size})",
-                            selected = !showArchived,
-                            onClick = {
-                                onShowArchivedChange(false)
+                    ClassicSegmentedControl(
+                        items = remember(props.activeHabits.size, props.archivedHabits.size) {
+                            listOf(
+                                "Active (${props.activeHabits.size})",
+                                "Archived (${props.archivedHabits.size})"
+                            )
+                        },
+                        selectedIndex = if (showArchived) 1 else 0,
+                        onSelect = { idx ->
+                            val archived = idx == 1
+                            if (archived != showArchived) {
+                                onShowArchivedChange(archived)
                                 onSelectedCategoryChange("All")
                             }
-                        )
-                        StatusSegmentChip(
-                            label = "Archived (${props.archivedHabits.size})",
-                            selected = showArchived,
-                            onClick = {
-                                onShowArchivedChange(true)
-                                onSelectedCategoryChange("All")
-                            }
-                        )
-                    }
+                        },
+                    )
                 }
 
                 if (categories.size > 2) {

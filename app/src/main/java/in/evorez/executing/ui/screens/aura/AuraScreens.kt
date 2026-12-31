@@ -2013,35 +2013,14 @@ private fun AuraPlannerTab(
         // Day / Week / Month Segmented Switcher + Date subheader
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.chipInactiveBg)
-                        .padding(4.dp)
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        AuraPlannerMode.entries.forEach { m ->
-                            val active = mode == m
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (active) palette.cardBg else Color.Transparent)
-                                    .clickable { mode = m }
-                                    .padding(vertical = 7.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = m.label,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) palette.inkPrimary else palette.inkSecondary
-                                )
-                            }
-                        }
+                AuraLiquidGlassSegmented(
+                    items = remember { AuraPlannerMode.entries.map { it.label } },
+                    selectedIndex = AuraPlannerMode.entries.indexOf(mode),
+                    onSelect = { idx ->
+                        haptics.segmentSwitch()
+                        AuraPlannerMode.entries.getOrNull(idx)?.let { mode = it }
                     }
-                }
+                )
 
                 Row(
                     modifier = Modifier
@@ -3050,30 +3029,14 @@ private fun AuraInsightsTab(
 
         // Range chips: 7D, 14D, 30D, 12W, 52W
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AuraInsightsRange.entries.forEach { r ->
-                    val active = r == range
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (active) palette.accent else palette.chipInactiveBg)
-                            .clickable { range = r }
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = r.label,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (active) Color.White else palette.inkSecondary
-                        )
-                    }
+            AuraScrollableSegmented(
+                items = remember { AuraInsightsRange.entries.map { it.label } },
+                selectedIndex = AuraInsightsRange.entries.indexOf(range),
+                onSelect = { idx ->
+                    haptics.segmentSwitch()
+                    AuraInsightsRange.entries.getOrNull(idx)?.let { range = it }
                 }
-            }
+            )
         }
 
         // Execution Score + Sparkline Card

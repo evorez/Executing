@@ -2137,41 +2137,18 @@ private fun VertexCalendarTab(
 
         // Single Unified Tasks Section (Finished / Unfinished with streaks on rows)
         item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = palette.cardBg,
-                border = BorderStroke(1.dp, palette.cardBorder)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    VertexTaskFilter.entries.forEach { f ->
-                        val selected = f == filter
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) palette.accentSoft else Color.Transparent)
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    filter = f
-                                }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = f.label,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (selected) palette.accent else palette.inkSecondary
-                            )
+            VertexSegmentedControl(
+                items = VertexTaskFilter.entries.map { it.label },
+                selectedIndex = VertexTaskFilter.entries.indexOf(filter),
+                onSelect = { idx ->
+                    VertexTaskFilter.entries.getOrNull(idx)?.let { next ->
+                        if (next != filter) {
+                            haptics.segmentSwitch()
+                            filter = next
                         }
                     }
                 }
-            }
+            )
         }
 
         val selectedDateTasks = tasksByDate[activeDateIsoForList].orEmpty()
@@ -2633,43 +2610,18 @@ private fun VertexStatsTab(
         }
 
         item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = palette.cardBg,
-                border = BorderStroke(1.dp, palette.cardBorder)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    VertexStatsPeriod.entries.forEach { p ->
-                        val selected = p == period
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (selected) palette.accentSoft else Color.Transparent)
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    period = p
-                                }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = p.label,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (selected) palette.accent else palette.inkSecondary
-                            )
+            VertexSegmentedControl(
+                items = VertexStatsPeriod.entries.map { it.label },
+                selectedIndex = VertexStatsPeriod.entries.indexOf(period),
+                onSelect = { idx ->
+                    VertexStatsPeriod.entries.getOrNull(idx)?.let { next ->
+                        if (next != period) {
+                            haptics.segmentSwitch()
+                            period = next
                         }
                     }
                 }
-            }
+            )
         }
 
         item {
