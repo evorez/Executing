@@ -267,6 +267,7 @@ internal fun NeonHomeSummaryCarousel(
                 }
 
                 // Floating add control — bottom end, bounded illumination
+                val addLabel = stringResource(R.string.a11y_add)
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -275,7 +276,7 @@ internal fun NeonHomeSummaryCarousel(
                         .clip(CircleShape)
                         .background(palette.cardBg)
                         .border(1.dp, palette.cyan.copy(alpha = 0.65f), CircleShape)
-                        .semantics { contentDescription = stringResource(R.string.a11y_add) }
+                        .semantics { contentDescription = addLabel }
                         .clickable {
                             haptics.buttonPress()
                             onOpenAdd()

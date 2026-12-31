@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -197,10 +198,12 @@ private fun VertexStatCell(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            fontFamily = ModuleMonospace,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            fontFeatureSettings = "tnum",
+            style = TextStyle(
+                fontFamily = ModuleMonospace,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+                fontFeatureSettings = "tnum"
+            ),
             color = valueColor,
             maxLines = 1
         )
