@@ -1,6 +1,7 @@
 package `in`.evorez.executing.ui.navigation
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -22,12 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -154,25 +151,19 @@ fun FloatingGlassNavBar(
 
     val clampedSelected = selectedIndex.coerceIn(0, items.lastIndex)
     val settledPosition = remember { Animatable(clampedSelected.toFloat()) }
-    val lensGrowth = remember { Animatable(0f) }
-    val lensPresence = remember { Animatable(1f) }
-    val releaseStretch = remember { Animatable(0f) }
-    val releaseBend = remember { Animatable(0f) }
-    val barLean = remember { Animatable(0f) }
-    val barPop = remember { Animatable(1f) }
-    var isDragging by remember { mutableStateOf(false) }
+    val lensGrowth: Animatable<Float, AnimationVector1D> = remember { Animatable(0f) }
+    val lensPresence: Animatable<Float, AnimationVector1D> = remember { Animatable(1f) }
+    val releaseStretch: Animatable<Float, AnimationVector1D> = remember { Animatable(0f) }
+    val releaseBend: Animatable<Float, AnimationVector1D> = remember { Animatable(0f) }
+    val barLean: Animatable<Float, AnimationVector1D> = remember { Animatable(0f) }
+    val barPop: Animatable<Float, AnimationVector1D> = remember { Animatable(1f) }
+    val gesture = remember { FloatingNavGesture(clampedSelected.toFloat()) }
 
-    val currentSelectedIndex by rememberUpdatedState(clampedSelected)
-    val currentOnSelectIndex by rememberUpdatedState(onSelectIndex)
-    val currentReduceMotion by rememberUpdatedState(reduceMotion)
-    val currentFlatLens by rememberUpdatedState(flatLens)
-    val currentItemCount by rememberUpdatedState(items.size)
-    val currentOnInteractionChanged by rememberUpdatedState(onInteractionChanged)
 
     // Settle the lens on the real selection: this is the alignment guarantee. Whatever the
     // gesture did, the lens always ends on the tab the navigation state actually holds.
     LaunchedEffect(clampedSelected, reduceMotion) {
-        if (isDragging) return@LaunchedEffect
+        if (gesture.isDragging) return@LaunchedEffect
         if (reduceMotion) {
             settledPosition.snapTo(clampedSelected.toFloat())
         } else {
@@ -188,7 +179,7 @@ fun FloatingGlassNavBar(
 
     // The swell-into-lens and settle-back-into-pill cycle on every selection change.
     LaunchedEffect(clampedSelected) {
-        if (reduceMotion || currentFlatLens || isDragging) return@LaunchedEffect
+        if (reduceMotion || flatLens || gesture.isDragging) return@LaunchedEffect
         scope.launch { lensGrowth.animateTo(1f, tween(LensExpansionMs)) }
         scope.launch {
             lensPresence.animateTo(0f, tween(NavLensPhysics.SettleMs))
@@ -198,39 +189,45 @@ fun FloatingGlassNavBar(
 
     // The bar leans toward the picked tab and wobbles once.
     LaunchedEffect(clampedSelected) {
-        if (reduceMotion || currentFlatLens) return@LaunchedEffect
+        if (reduceMotion || flatLens) return@LaunchedEffect
         barLean.snapTo(0f)
         barLean.animateTo(1f, tween(NavLensPhysics.JiggleMs))
         barLean.snapTo(0f)
     }
 
     // A drag pops the bar outward while a finger is on it.
-    LaunchedEffect(isDragging) {
+    LaunchedEffect(gesture.isDragging) {
         if (reduceMotion) {
             barPop.snapTo(1f)
             return@LaunchedEffect
         }
         barPop.animateTo(
-            targetValue = NavLensPhysics.barDragScale(isDragging),
+            targetValue = NavLensPhysics.barDragScale(gesture.isDragging),
             animationSpec = spring(
-                dampingRatio = if (isDragging) 0.38f else 0.62f,
-                stiffness = if (isDragging) 420f else Spring.StiffnessMedium
+                dampingRatio = if (gesture.isDragging) 0.38f else 0.62f,
+                stiffness = if (gesture.isDragging) 420f else Spring.StiffnessMedium
             )
         )
     }
 
-    val positionProvider: () -> Float = { settledPosition.value }
+    // Read straight off the holder while a finger owns the lens, so a drag frame never
+    // recomposes and never fights the settle animation.
+    val positionProvider: () -> Float = {
+        if (gesture.isDragging) gesture.dragPosition.floatValue else settledPosition.value
+    }
     val growthProvider: () -> Float = { lensGrowth.value }
     val presenceProvider: () -> Float = {
-        if (currentFlatLens || currentReduceMotion) 1f else lensPresence.value
+        if (flatLens || reduceMotion) 1f else lensPresence.value
     }
     val stretchProvider: () -> Float = {
-        if (currentFlatLens || currentReduceMotion) 0f
-        else if (isDragging) releaseStretch.value
+        if (flatLens || reduceMotion) 0f
+        else if (gesture.isDragging) gesture.dragStretch.floatValue
         else releaseStretch.value
     }
     val bendProvider: () -> Float = {
-        if (currentFlatLens || currentReduceMotion) 0f else releaseBend.value
+        if (flatLens || reduceMotion) 0f
+        else if (gesture.isDragging) gesture.dragBend.floatValue
+        else releaseBend.value
     }
 
     // Built once per surface: a drag frame allocates nothing here.
@@ -272,7 +269,7 @@ fun FloatingGlassNavBar(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer {
-                val lean = if (currentReduceMotion || currentFlatLens) 0f else barLean.value
+                val lean = if (reduceMotion || flatLens) 0f else barLean.value
                 val wobble = NavLensPhysics.jiggleWobble(lean)
                 scaleX = barPop.value * (1f + 0.028f * wobble)
                 scaleY = barPop.value * (1f - 0.04f * wobble)
@@ -280,16 +277,16 @@ fun FloatingGlassNavBar(
             }
             .pointerInput(items.size) {
                 val usableW = (size.width - innerPadPx * 2f).coerceAtLeast(1f)
-                val tabWidthPx = usableW / currentItemCount
+                val tabWidthPx = usableW / items.size
 
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    currentOnInteractionChanged(true)
+                    onInteractionChanged(true)
                     val velocityTracker = VelocityTracker()
                     velocityTracker.addPosition(down.uptimeMillis, down.position)
 
-                    val downTab = tabIndexAt(down.position.x, innerPadPx, tabWidthPx, currentItemCount)
-                    if (!currentReduceMotion && !currentFlatLens) {
+                    val downTab = tabIndexAt(down.position.x, innerPadPx, tabWidthPx, items.size)
+                    if (!reduceMotion && !flatLens) {
                         scope.launch { lensGrowth.animateTo(1f, tween(LensExpansionMs)) }
                     }
 
@@ -317,9 +314,9 @@ fun FloatingGlassNavBar(
 
                         if (!dragged && abs(totalDx) > touchSlop) {
                             dragged = true
-                            isDragging = true
+                            gesture.isDragging = true
                             localPos = settledPosition.value
-                            if (!currentReduceMotion && !currentFlatLens) {
+                            if (!reduceMotion && !flatLens) {
                                 scope.launch { lensGrowth.animateTo(1f, tween(LensExpansionMs)) }
                             }
                         }
@@ -330,23 +327,23 @@ fun FloatingGlassNavBar(
                                 currentPosition = localPos,
                                 deltaPx = delta.x,
                                 tabWidthPx = tabWidthPx,
-                                tabCount = currentItemCount
+                                tabCount = items.size
                             )
-                            val targetStretch = if (currentReduceMotion || currentFlatLens) {
+                            val targetStretch = if (reduceMotion || flatLens) {
                                 0f
                             } else {
                                 (abs(delta.x) / 15f).coerceIn(0f, 0.22f)
                             }
-                            val targetBend = if (currentReduceMotion || currentFlatLens) {
+                            val targetBend = if (reduceMotion || flatLens) {
                                 0f
                             } else {
                                 (delta.x / 16f).coerceIn(-0.22f, 0.22f)
                             }
                             smoothedStretch = NavLensPhysics.smoothDrag(smoothedStretch, targetStretch, 0.40f)
                             smoothedBend = NavLensPhysics.smoothDrag(smoothedBend, targetBend, 0.42f)
-                            settledPosition.snapTo(localPos)
-                            releaseStretch.snapTo(smoothedStretch)
-                            releaseBend.snapTo(smoothedBend)
+                            gesture.dragPosition.floatValue = localPos
+                            gesture.dragStretch.floatValue = smoothedStretch
+                            gesture.dragBend.floatValue = smoothedBend
                         }
                     }
 
@@ -354,16 +351,16 @@ fun FloatingGlassNavBar(
 
                     if (canceled) {
                         scope.launch {
-                            isDragging = false
-                            currentOnInteractionChanged(false)
+                            gesture.isDragging = false
+                            onInteractionChanged(false)
                             launch { lensGrowth.animateTo(0f, tween(LensContractMs)) }
                             launch { releaseStretch.animateTo(0f, spring(dampingRatio = 0.60f, stiffness = 350f)) }
                             launch { releaseBend.animateTo(0f, spring(dampingRatio = 0.54f, stiffness = 360f)) }
-                            if (currentReduceMotion) {
-                                settledPosition.snapTo(currentSelectedIndex.toFloat())
+                            if (reduceMotion) {
+                                settledPosition.snapTo(clampedSelected.toFloat())
                             } else {
                                 settledPosition.animateTo(
-                                    currentSelectedIndex.toFloat(),
+                                    clampedSelected.toFloat(),
                                     spring(
                                         dampingRatio = NavLensPhysics.GlideDamping,
                                         stiffness = NavLensPhysics.GlideStiffness
@@ -376,24 +373,24 @@ fun FloatingGlassNavBar(
                             currentPosition = localPos,
                             velocityPxPerSec = velocity,
                             tabWidthPx = tabWidthPx,
-                            tabCount = currentItemCount
+                            tabCount = items.size
                         )
-                        if (targetIdx != currentSelectedIndex) {
-                            currentOnSelectIndex(targetIdx)
+                        if (targetIdx != clampedSelected) {
+                            onSelectIndex(targetIdx)
                         }
                         scope.launch {
-                            isDragging = false
-                            currentOnInteractionChanged(false)
+                            gesture.isDragging = false
+                            onInteractionChanged(false)
                             launch { lensGrowth.animateTo(0f, tween(LensContractMs + 20)) }
                             launch {
-                                if (currentReduceMotion) releaseStretch.snapTo(0f)
+                                if (reduceMotion) releaseStretch.snapTo(0f)
                                 else releaseStretch.animateTo(0f, spring(dampingRatio = 0.60f, stiffness = 350f))
                             }
                             launch {
-                                if (currentReduceMotion) releaseBend.snapTo(0f)
+                                if (reduceMotion) releaseBend.snapTo(0f)
                                 else releaseBend.animateTo(0f, spring(dampingRatio = 0.54f, stiffness = 360f))
                             }
-                            if (currentReduceMotion) {
+                            if (reduceMotion) {
                                 settledPosition.snapTo(targetIdx.toFloat())
                             } else {
                                 settledPosition.animateTo(
@@ -407,15 +404,15 @@ fun FloatingGlassNavBar(
                             }
                         }
                     } else {
-                        isDragging = false
-                        currentOnInteractionChanged(false)
+                        gesture.isDragging = false
+                        onInteractionChanged(false)
                         scope.launch {
                             lensGrowth.animateTo(0f, tween(LensFadeMs))
                             releaseStretch.snapTo(0f)
                             releaseBend.snapTo(0f)
                         }
-                        if (downTab != currentSelectedIndex) {
-                            currentOnSelectIndex(downTab)
+                        if (downTab != clampedSelected) {
+                            onSelectIndex(downTab)
                         }
                     }
                 }
@@ -433,14 +430,16 @@ fun FloatingGlassNavBar(
 
                 // The lit pill swells past its tab as it travels: wider and taller by GROW_W/H,
                 // and wider/flatter again in proportion to its speed along the spring.
-                val growW = NavLensPhysics.GrowWidthDp.density * growth
-                val growH = NavLensPhysics.GrowHeightDp.density * growth
+                val growW = NavLensPhysics.GrowWidthDp.dp.toPx() * growth
+                val growH = NavLensPhysics.GrowHeightDp.dp.toPx() * growth
                 val restW = tabWidthPx - touchPadPx * 2f
                 val restH = totalH - touchPadPx * 2f
-                val stretchW = NavLensPhysics.reachFactor((pos - currentSelectedIndex) * tabWidthPx, tabWidthPx)
+                val stretchW = NavLensPhysics.reachFactor((pos - clampedSelected) * tabWidthPx, tabWidthPx)
                 val speed = (stretch + (growth * 0.35f * stretchW)).coerceIn(0f, 1f)
-                val lensW = ((restW + growW) * (1f + NavLensPhysics.Stretch * speed)).coerceAtMost(totalW)
-                val lensH = ((restH + growH) * (1f - NavLensPhysics.Stretch / 3f * speed)).coerceAtLeast(24f)
+                val lensW = ((restW + growW) * (1f + NavLensPhysics.Stretch * speed))
+                    .coerceAtMost(totalW)
+                val lensH = ((restH + growH) * (1f - NavLensPhysics.Stretch / 3f * speed))
+                    .coerceAtLeast(24f)
                 val centreX = innerPadPx + tabWidthPx * (pos + 0.5f)
                 val centreY = totalH * 0.5f
                 val left = (centreX - lensW * 0.5f).coerceIn(innerPadPx, (totalW - innerPadPx - lensW).coerceAtLeast(innerPadPx))
@@ -450,7 +449,7 @@ fun FloatingGlassNavBar(
                 val lensTopLeft = Offset(left, top)
                 val lensSize = Size(lensW, lensH)
 
-                if (!currentFlatLens && presence > 0.01f) {
+                if (!flatLens && presence > 0.01f) {
                     drawCircle(
                         brush = glowBrush,
                         radius = lensW * 0.85f,
@@ -459,9 +458,9 @@ fun FloatingGlassNavBar(
                     )
                 }
 
-                val skewX = if (currentReduceMotion) 0f else (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
+                val skewX = if (reduceMotion) 0f else (-bend * 0.45f).coerceIn(-0.11f, 0.11f)
                 val lens: () -> Unit = {
-                    if (currentFlatLens) {
+                    if (flatLens) {
                         drawRoundRect(
                             color = surface.flatFill,
                             topLeft = lensTopLeft,
@@ -573,7 +572,7 @@ fun FloatingGlassNavBar(
                             .graphicsLayer {
                                 val proximity = NavPhysics.tabProximityWeight(index, positionProvider())
                                 alpha = proximity.coerceIn(0f, 1f)
-                                val magnification = if (currentReduceMotion || currentFlatLens) {
+                                val magnification = if (reduceMotion || flatLens) {
                                     1f
                                 } else {
                                     1f + 0.06f * proximity
@@ -607,6 +606,17 @@ fun FloatingGlassNavBar(
             }
         }
     }
+}
+
+/**
+ * Mutable drag state held outside the snapshot system: the pointer loop writes it and the draw
+ * phase reads it, so a drag frame costs one float write and one draw — no recomposition.
+ */
+private class FloatingNavGesture(initialPos: Float) {
+    var isDragging: Boolean = false
+    val dragPosition = androidx.compose.runtime.mutableFloatStateOf(initialPos)
+    val dragStretch = androidx.compose.runtime.mutableFloatStateOf(0f)
+    val dragBend = androidx.compose.runtime.mutableFloatStateOf(0f)
 }
 
 private fun tabIndexAt(x: Float, innerPadPx: Float, tabWidthPx: Float, count: Int): Int =
