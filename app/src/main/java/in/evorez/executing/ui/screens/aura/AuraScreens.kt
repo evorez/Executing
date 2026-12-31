@@ -726,7 +726,7 @@ fun AuraEditionRoot(
     }
 }
 
-private data class AuraWidgetHostContext(
+internal data class AuraWidgetHostContext(
     val layout: List<UniversalWidgetInstance>,
     val data: UniversalWidgetBoardData,
     val editMode: Boolean,
@@ -950,17 +950,6 @@ private fun AuraHomeTab(
         )
     }
 
-    val trimmedName = settings.userName.trim()
-    val greetingHeader = remember(trimmedName) {
-        val period = when (LocalTime.now().hour) {
-            in 4..11 -> "GOOD MORNING"
-            in 12..16 -> "GOOD AFTERNOON"
-            else -> "GOOD EVENING"
-        }
-        if (trimmedName.isNotEmpty()) "$period," else period
-    }
-    val headlineText = if (trimmedName.isNotEmpty()) "$trimmedName." else "Today."
-
     val densityTokens = ExecutingTheme.density
     val todayLogsMap = remember(widgetCtx.data.allLogs, today) {
         val todayIso = today.toString()
@@ -991,50 +980,24 @@ private fun AuraHomeTab(
             )
         }
 
-        if (settings.showGreetings) {
-            item(key = "aura_greeting") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = greetingHeader,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
-                                letterSpacing = 1.6.sp
-                            ),
-                            color = palette.inkSecondary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = headlineText,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 31.sp,
-                                letterSpacing = (-0.5).sp
-                            ),
-                            color = palette.inkPrimary
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.accentSoft,
-                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f))
-                    ) {
-                        Text(
-                            text = if (scheduledToday.isEmpty()) "0 scheduled" else "$completedToday / ${scheduledToday.size} done",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.accent,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
+        item(key = "aura_editorial_masthead") {
+            AuraEditorialMasthead(
+                settings = settings,
+                today = today,
+                completedToday = completedToday,
+                scheduledCount = scheduledToday.size,
+                showGreetings = settings.showGreetings
+            )
+        }
+
+        item(key = "aura_editorial_feature") {
+            AuraEditorialFeature(
+                widgetCtx = widgetCtx,
+                today = today,
+                scheduledToday = scheduledToday,
+                todayLogsMap = todayLogsMap,
+                completedToday = completedToday
+            )
         }
 
         if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {

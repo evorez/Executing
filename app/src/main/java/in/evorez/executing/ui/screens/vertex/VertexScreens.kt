@@ -995,87 +995,19 @@ private fun VertexHomeTab(
             )
         }
 
-        item(key = "vertex_score") {
-            VertexExecutionScoreCard(
+        item(key = "vertex_home_dashboard") {
+            VertexHomeDashboard(
                 scorePercent = executionSummary.first,
                 deltaLabel = executionSummary.second,
                 barHeights = executionSummary.third,
-                onClick = onOpenScoreStats
+                animatedProgress = animatedProgress,
+                doneCount = doneCount,
+                totalCount = totalCount,
+                pct = pct,
+                topStreak = topStreak,
+                onOpenScoreStats = onOpenScoreStats,
+                onOpenStreakDetails = { phase4Actions?.openStreakDetails?.invoke() }
             )
-        }
-
-        item(key = "vertex_progress_ring") {
-            VertexGlassCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
-                    ) {
-                        VertexHeroRing(
-                            progress = animatedProgress,
-                            centerLabel = if (totalCount == 0) "No Data" else "$doneCount/$totalCount",
-                            subLabel = if (totalCount == 0) "No tasks" else "$pct%",
-                            size = 86.dp
-                        )
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = when {
-                                    totalCount == 0 -> "Ready to build?"
-                                    doneCount == totalCount -> "Target Locked & Complete"
-                                    else -> "Today's Execution"
-                                },
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = palette.inkPrimary
-                            )
-                            Text(
-                                text = when {
-                                    totalCount == 0 -> "Tap + to add a task or habit."
-                                    doneCount == totalCount -> "All $totalCount scheduled items finished."
-                                    else -> "${totalCount - doneCount} remaining for today."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.inkSecondary
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    shape = RoundedCornerShape(99.dp),
-                                    color = palette.flameSoft,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(99.dp))
-                                        .clickable {
-                                            phase4Actions?.openStreakDetails?.invoke()
-                                        }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.LocalFireDepartment,
-                                            contentDescription = null,
-                                            tint = palette.flameOrange,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = "$topStreak day streak",
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = palette.flameOrange
-                                        )
-                                    }
-                                }
-                        }
-                    }
-                }
-            }
         }
 
         if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
