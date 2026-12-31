@@ -143,9 +143,9 @@ object ProductionFixtureData {
     fun settings(isDark: Boolean): AppSettings = AppSettings(
         appEdition = `in`.evorez.executing.domain.model.AppEdition.CLASSIC,
         baseAppearance = if (isDark) {
-            `in`.evorez.executing.data.preferences.BaseAppearance.AMOLED
+            `in`.evorez.executing.domain.model.BaseAppearance.AMOLED
         } else {
-            `in`.evorez.executing.data.preferences.BaseAppearance.WHITE
+            `in`.evorez.executing.domain.model.BaseAppearance.WHITE
         },
         userName = "Preview"
     )
