@@ -1,8 +1,8 @@
 {
   "meta": {
-    "commit": "b956e4a4d722a9995664b60b266673b60c1cbbb9",
+    "commit": "1ba9a96dbb9336c01c47d001bd2b15cfc5644578",
     "phase": "00",
-    "rendered_at": "2026-12-31T19:30:42Z",
+    "rendered_at": "2026-12-31T19:57:15Z",
     "method": "Compose host-side render (Robolectric native graphics, JVM)",
     "verification": "rendered; not yet visually inspected"
   },
@@ -19,13 +19,6 @@
       "edition": "aura",
       "appearance": "dark",
       "dataset": "heavy",
-      "recognised": true
-    },
-    {
-      "file": "aura_dataset_standard.png",
-      "edition": "aura",
-      "appearance": "dark",
-      "dataset": "standard",
       "recognised": true
     },
     {
@@ -57,13 +50,6 @@
       "recognised": true
     },
     {
-      "file": "classic_dataset_standard.png",
-      "edition": "classic",
-      "appearance": "dark",
-      "dataset": "standard",
-      "recognised": true
-    },
-    {
       "file": "classic_home_dark.png",
       "edition": "classic",
       "appearance": "dark",
@@ -92,13 +78,6 @@
       "recognised": true
     },
     {
-      "file": "neon_dataset_standard.png",
-      "edition": "neon",
-      "appearance": "dark",
-      "dataset": "standard",
-      "recognised": true
-    },
-    {
       "file": "neon_home_dark.png",
       "edition": "neon",
       "appearance": "dark",
@@ -124,13 +103,6 @@
       "edition": "vertex",
       "appearance": "dark",
       "dataset": "heavy",
-      "recognised": true
-    },
-    {
-      "file": "vertex_dataset_standard.png",
-      "edition": "vertex",
-      "appearance": "dark",
-      "dataset": "standard",
       "recognised": true
     },
     {
