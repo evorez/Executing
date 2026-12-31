@@ -964,101 +964,14 @@ internal fun AuraHomeTab(
         }
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = densityTokens.horizontalMargin, end = densityTokens.horizontalMargin, top = 8.dp, bottom = bottomClearance),
-        verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
-    ) {
-        item(key = "aura_home_top_widgets") {
-            AuraWidgetSlot(
-                ctx = widgetCtx,
-                placement = UniversalWidgetPlacement.HOME_TOP,
-                sectionTitle = "Pinned Top",
-                lazyListState = listState,
-                showHeaderWhenEmpty = false
-            )
-        }
-
-        item(key = "aura_editorial_masthead") {
-            AuraEditorialMasthead(
-                settings = settings,
-                today = today,
-                completedToday = completedToday,
-                scheduledCount = scheduledToday.size,
-                showGreetings = settings.showGreetings
-            )
-        }
-
-        item(key = "aura_editorial_feature") {
-            AuraEditorialFeature(
-                widgetCtx = widgetCtx,
-                today = today,
-                scheduledToday = scheduledToday,
-                todayLogsMap = todayLogsMap,
-                completedToday = completedToday
-            )
-        }
-
-        if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
-            item(key = "aura_at_risk_banner") {
-                `in`.evorez.executing.ui.components.AtRiskHomeBanner(
-                    habits = widgetCtx.data.activeHabits,
-                    logs = widgetCtx.data.allLogs,
-                    dismissedKeys = settings.dismissedRiskHabitKeys,
-                    onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
-                    onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
-                )
-            }
-        }
-
-        if (smartNextRecommendation != null && phase4Actions != null) {
-            item(key = "aura_smart_next_action") {
-                SmartNextActionCard(
-                    recommendation = smartNextRecommendation,
-                    onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
-                    onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
-                    onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
-                )
-            }
-        }
-
-        if (phase4Actions != null) {
-            item(key = "aura_smart_productivity_strip") {
-                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
-            }
-        }
-
-        item(key = "aura_home_middle_widgets") {
-            AuraWidgetSlot(
-                ctx = widgetCtx,
-                placement = UniversalWidgetPlacement.HOME_MIDDLE,
-                sectionTitle = "Inside Feed",
-                lazyListState = listState,
-                showHeaderWhenEmpty = false
-            )
-        }
-
-        item(key = "home_personal_growth_strip") {
-            `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(settings = settings)
-        }
-
-        item(key = "aura_universal_widgets") {
-            AuraWidgetSlot(
-                ctx = widgetCtx,
-                placement = UniversalWidgetPlacement.HOME_BOTTOM,
-                sectionTitle = "Aura Widgets",
-                lazyListState = listState,
-                showHeaderWhenEmpty = true
-            )
-        }
-
-        item(key = "aura_daily_quote") {
-            `in`.evorez.executing.ui.components.DailyQuoteFooter(
-                modifier = Modifier.padding(top = 4.dp)
-            )
-        }
-    }
+    AuraEditorialAgenda(
+        today = today,
+        widgetCtx = widgetCtx,
+        scheduledToday = scheduledToday,
+        todayLogsMap = todayLogsMap,
+        completedToday = completedToday,
+        bottomClearance = bottomClearance
+    )
 }
 
 // =========================================================================
