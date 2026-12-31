@@ -363,7 +363,8 @@ fun NeonEditionRoot(
                                     },
                                     onOpenFocus = onOpenFocus,
                                     onOpenPlan = { selectedTab = NeonTab.PLAN },
-                                    onOpenProfile = { selectedTab = NeonTab.PROFILE }
+                                    onOpenProfile = { selectedTab = NeonTab.PROFILE },
+                                    onOpenStatus = { selectedTab = NeonTab.STATUS }
                                 )
 
                                 NeonTab.HABITS -> NeonHabitsTab(

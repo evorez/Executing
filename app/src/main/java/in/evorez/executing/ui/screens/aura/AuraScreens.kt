@@ -726,7 +726,7 @@ fun AuraEditionRoot(
     }
 }
 
-private data class AuraWidgetHostContext(
+internal data class AuraWidgetHostContext(
     val layout: List<UniversalWidgetInstance>,
     val data: UniversalWidgetBoardData,
     val editMode: Boolean,
@@ -950,17 +950,6 @@ private fun AuraHomeTab(
         )
     }
 
-    val trimmedName = settings.userName.trim()
-    val greetingHeader = remember(trimmedName) {
-        val period = when (LocalTime.now().hour) {
-            in 4..11 -> "GOOD MORNING"
-            in 12..16 -> "GOOD AFTERNOON"
-            else -> "GOOD EVENING"
-        }
-        if (trimmedName.isNotEmpty()) "$period," else period
-    }
-    val headlineText = if (trimmedName.isNotEmpty()) "$trimmedName." else "Today."
-
     val densityTokens = ExecutingTheme.density
     val todayLogsMap = remember(widgetCtx.data.allLogs, today) {
         val todayIso = today.toString()
@@ -991,50 +980,24 @@ private fun AuraHomeTab(
             )
         }
 
-        if (settings.showGreetings) {
-            item(key = "aura_greeting") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp, bottom = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = greetingHeader,
-                            style = MaterialTheme.typography.labelSmall.copy(
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
-                                letterSpacing = 1.6.sp
-                            ),
-                            color = palette.inkSecondary
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = headlineText,
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 31.sp,
-                                letterSpacing = (-0.5).sp
-                            ),
-                            color = palette.inkPrimary
-                        )
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = palette.accentSoft,
-                        border = BorderStroke(1.dp, palette.accent.copy(alpha = 0.28f))
-                    ) {
-                        Text(
-                            text = if (scheduledToday.isEmpty()) "0 scheduled" else "$completedToday / ${scheduledToday.size} done",
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                            color = palette.accent,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
-                    }
-                }
-            }
+        item(key = "aura_editorial_masthead") {
+            AuraEditorialMasthead(
+                settings = settings,
+                today = today,
+                completedToday = completedToday,
+                scheduledCount = scheduledToday.size,
+                showGreetings = settings.showGreetings
+            )
+        }
+
+        item(key = "aura_editorial_feature") {
+            AuraEditorialFeature(
+                widgetCtx = widgetCtx,
+                today = today,
+                scheduledToday = scheduledToday,
+                todayLogsMap = todayLogsMap,
+                completedToday = completedToday
+            )
         }
 
         if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
@@ -1831,6 +1794,7 @@ private fun AuraPlannerTab(
 ) {
     val palette = LocalAuraColors.current
     val resolved = ExecutingTheme.resolved
+    val haptics = LocalExecutingHaptics.current
     val today = rememberCurrentLocalDate()
     var mode by rememberSaveable { mutableStateOf(AuraPlannerMode.DAY) }
     val plannerListState = rememberLazyListState()
@@ -2050,35 +2014,14 @@ private fun AuraPlannerTab(
         // Day / Week / Month Segmented Switcher + Date subheader
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(palette.chipInactiveBg)
-                        .padding(4.dp)
-                ) {
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        AuraPlannerMode.entries.forEach { m ->
-                            val active = mode == m
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(if (active) palette.cardBg else Color.Transparent)
-                                    .clickable { mode = m }
-                                    .padding(vertical = 7.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = m.label,
-                                    fontSize = 13.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) palette.inkPrimary else palette.inkSecondary
-                                )
-                            }
-                        }
+                AuraLiquidGlassSegmented(
+                    items = remember { AuraPlannerMode.entries.map { it.label } },
+                    selectedIndex = AuraPlannerMode.entries.indexOf(mode),
+                    onSelect = { idx ->
+                        haptics.segmentSwitch()
+                        AuraPlannerMode.entries.getOrNull(idx)?.let { mode = it }
                     }
-                }
+                )
 
                 Row(
                     modifier = Modifier
@@ -2946,6 +2889,7 @@ private fun AuraInsightsTab(
     onShowScoreInfo: () -> Unit,
     onOpenHabitDetail: (Long) -> Unit
 ) {
+    val haptics = LocalExecutingHaptics.current
     val palette = LocalAuraColors.current
     val today = rememberCurrentLocalDate()
     val insightsListState = rememberLazyListState()
@@ -3087,30 +3031,14 @@ private fun AuraInsightsTab(
 
         // Range chips: 7D, 14D, 30D, 12W, 52W
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AuraInsightsRange.entries.forEach { r ->
-                    val active = r == range
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(if (active) palette.accent else palette.chipInactiveBg)
-                            .clickable { range = r }
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                    ) {
-                        Text(
-                            text = r.label,
-                            fontSize = 12.5.sp,
-                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (active) Color.White else palette.inkSecondary
-                        )
-                    }
+            AuraScrollableSegmented(
+                items = remember { AuraInsightsRange.entries.map { it.label } },
+                selectedIndex = AuraInsightsRange.entries.indexOf(range),
+                onSelect = { idx ->
+                    haptics.segmentSwitch()
+                    AuraInsightsRange.entries.getOrNull(idx)?.let { range = it }
                 }
-            }
+            )
         }
 
         // Execution Score + Sparkline Card

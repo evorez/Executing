@@ -641,22 +641,21 @@ fun NeonCreateHabitScreen(
                         }
                     }
                     if (scheduleChoice == NeonScheduleChoice.HOURLY) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(stringResource(R.string.ui_interval), style = MaterialTheme.typography.labelSmall, color = palette.inkSecondary)
-                            listOf(1, 2, 3, 4, 6).forEach { hrs ->
-                                val active = hourlyInterval == hrs
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (active) palette.cyan.copy(alpha = 0.2f) else palette.cardSoft,
-                                    border = BorderStroke(1.dp, if (active) palette.cyan else palette.cardBorder),
-                                    modifier = Modifier.clickable {
-                                        hourlyInterval = hrs
-                                        scheduleModified = true
+                            val intervals = remember { listOf(1, 2, 3, 4, 6) }
+                            NeonSegmentedControl(
+                                items = intervals.map { "${it}h" },
+                                selectedIndex = intervals.indexOf(hourlyInterval).coerceAtLeast(0),
+                                onSelect = { idx ->
+                                    intervals.getOrNull(idx)?.let { hrs ->
+                                        if (hrs != hourlyInterval) {
+                                            hourlyInterval = hrs
+                                            scheduleModified = true
+                                        }
                                     }
-                                ) {
-                                    Text("${hrs}h", style = MaterialTheme.typography.labelSmall, color = if (active) palette.cyan else palette.inkPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                                 }
-                            }
+                            )
                         }
                     }
 

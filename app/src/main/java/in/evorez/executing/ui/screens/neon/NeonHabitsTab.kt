@@ -358,49 +358,28 @@ internal fun NeonHabitsTab(
         } else {
         // Active (N) | Completed (N) | Paused (N) Filter Strip
         item(key = "neon_habits_status_tabs") {
-            NeonGlassCard(cornerRadius = 14.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val counts = mapOf(
-                        NeonHabitsFilter.ACTIVE to activeRemainingHabits.size,
-                        NeonHabitsFilter.COMPLETED to completedHabits.size,
-                        NeonHabitsFilter.PAUSED to pausedHabits.size
-                    )
-                    NeonHabitsFilter.entries.forEach { tab ->
-                        val selected = filter == tab
-                        val shape = RoundedCornerShape(10.dp)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(shape)
-                                .then(
-                                    if (selected) {
-                                        Modifier
-                                            .background(Brush.horizontalGradient(listOf(palette.cyan.copy(alpha = 0.25f), palette.violet.copy(alpha = 0.30f))))
-                                            .border(1.dp, palette.cyan, shape)
-                                    } else Modifier
-                                )
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    filter = tab
-                                }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "${tab.label} (${counts[tab] ?: 0})",
-                                fontFamily = ExecutingFonts.ManropeFamily,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 12.sp,
-                                color = if (selected) palette.cyan else palette.inkSecondary,
-                                maxLines = 1
-                            )
+            val counts = remember(activeRemainingHabits.size, completedHabits.size, pausedHabits.size) {
+                mapOf(
+                    NeonHabitsFilter.ACTIVE to activeRemainingHabits.size,
+                    NeonHabitsFilter.COMPLETED to completedHabits.size,
+                    NeonHabitsFilter.PAUSED to pausedHabits.size
+                )
+            }
+            val labels = remember(counts) {
+                NeonHabitsFilter.entries.map { tab -> "${tab.label} (${counts[tab] ?: 0})" }
+            }
+            NeonSegmentedControl(
+                items = labels,
+                selectedIndex = NeonHabitsFilter.entries.indexOf(filter),
+                onSelect = { idx ->
+                    NeonHabitsFilter.entries.getOrNull(idx)?.let { next ->
+                        if (next != filter) {
+                            haptics.segmentSwitch()
+                            filter = next
                         }
                     }
                 }
-            }
+            )
         }
 
         if (filteredList.isEmpty()) {

@@ -46,7 +46,6 @@ import androidx.compose.material.icons.outlined.EditNote
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LightMode
@@ -135,7 +134,6 @@ import `in`.evorez.executing.ui.components.DisciplineRankBadge
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
 import `in`.evorez.executing.ui.components.ExecutingPillChip
-import `in`.evorez.executing.ui.components.ExecutingProgressRing
 import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
 import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
@@ -236,6 +234,10 @@ fun HomeScreen(
     val todayLogsMap = remember(allLogs, selectedDateIso) {
         allLogs.filter { it.dateIso == selectedDateIso }.associateBy { it.habitId }
     }
+    val classicTasksForDate = remember(allTasks, selectedDateIso) {
+        allTasks.filter { it.dateIso == selectedDateIso }
+            .sortedWith(compareBy<TaskEntity> { it.isCompleted }.thenBy { it.title })
+    }
 
     val scheduledToday = remember(allHabits, todayLogsMap, selectedDate) {
         HabitScheduleEngine.habitsForDate(allHabits, todayLogsMap, selectedDate)
@@ -317,7 +319,7 @@ fun HomeScreen(
 
     var showProfileSheet by rememberSaveable { mutableStateOf(false) }
     var photoErrorNote by rememberSaveable { mutableStateOf<String?>(null) }
-    var showTodaysExecution by rememberSaveable { mutableStateOf(false) }
+    var showTodaysExecution by rememberSaveable { mutableStateOf(true) }
     var showCompletedExecution by rememberSaveable { mutableStateOf(false) }
     val profilePhotoController = rememberUniversalProfilePhotoController(
         currentPhotoPath = settings.profilePhotoPath,
@@ -575,33 +577,12 @@ fun HomeScreen(
     }
 
     val densityTokens = ExecutingTheme.density
-    // Page grid per edition. Anything not named here keeps the original spacing exactly.
-    val homeRhythmEdition = settings.appEdition
-    val homeHorizontalInset = when (homeRhythmEdition) {
-        AppEdition.VERTEX -> 12.dp
-        AppEdition.NEON -> 20.dp
-        AppEdition.AURA -> 24.dp
-        else -> densityTokens.horizontalMargin
-    }
-    val homeSectionGap = when (homeRhythmEdition) {
-        AppEdition.VERTEX -> (densityTokens.listSpacing - 2.dp).coerceAtLeast(4.dp)
-        AppEdition.NEON -> densityTokens.listSpacing + 4.dp
-        AppEdition.AURA -> densityTokens.listSpacing + 8.dp
-        else -> densityTokens.listSpacing
-    }
-    val homeTopInset = when (homeRhythmEdition) {
-        AppEdition.VERTEX -> 2.dp
-        AppEdition.NEON -> 8.dp
-        AppEdition.AURA -> 12.dp
-        else -> 4.dp
-    }
+    val homeHorizontalInset = densityTokens.horizontalMargin
+    val homeSectionGap = densityTokens.listSpacing
+    val homeTopInset = 4.dp
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
-        // Home structure starts with its rhythm, not its colours. Each edition gets its own page
-        // grid: Base Appearance balanced, Vertex dense and instrumented, Neon generous with room for
-        // its glow, Aura wide and editorial with the largest section gaps in the app. Same content,
-        // different composition — legible from three metres away, and still legible in greyscale.
         contentPadding = PaddingValues(
             start = homeHorizontalInset,
             end = homeHorizontalInset,
@@ -645,313 +626,35 @@ fun HomeScreen(
                 )
             }
 
-            if (settings.showGreetings) {
-                item(key = "classic_compact_greeting") {
-                    val trimmedName = settings.userName.trim()
-                    val timeWord = when (nowMinutes / 60) {
-                        in 4..11 -> "Good morning"
-                        in 12..16 -> "Good afternoon"
-                        else -> "Good evening"
-                    }
-                    val greetingText = if (trimmedName.isNotEmpty()) "$timeWord, $trimmedName" else timeWord
-                    val dateLabel = remember(selectedDate, today) {
-                        val fmt = java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.ENGLISH)
-                        if (selectedDate == today) "Today · ${selectedDate.format(fmt)}" else selectedDate.format(fmt)
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 2.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            // P3: single iOS-style large title + one muted caption. No slogans.
-                            Text(
-                                text = greetingText,
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = (-0.4).sp
-                                ),
-                                color = colors.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = dateLabel,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = colors.textTertiary
-                            )
-                        }
-                        if (!isViewingToday || weekOffset != 0) {
-                            Surface(
-                                shape = RoundedCornerShape(ExecutingRadii.pill),
-                                color = colors.accentSoft,
-                                border = BorderStroke(ExecutingBorders.hairline, colors.accentBorder),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                    .clickable {
-                                        haptics.calendarSelect()
-                                        selectedDateIso = todayIso
-                                        weekOffset = 0
-                                    }
-                            ) {
-                                Text(stringResource(R.string.a11y_today),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = colors.accent,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "week_strip") {
-                    ExecutingCard(customPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                IconButton(
-                                    onClick = {
-                                        haptics.calendarSelect()
-                                        weekOffset -= 1
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.KeyboardArrowLeft,
-                                        contentDescription = stringResource(R.string.a11y_previous_week),
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    val weekLabel = remember(weekDays) {
-                                        val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH)
-                                        "${weekDays.first().format(fmt)} – ${weekDays.last().format(fmt)}"
-                                    }
-                                    Text(
-                                        text = weekLabel,
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                        color = colors.textSecondary
-                                    )
-                                    if (!settings.showGreetings && (!isViewingToday || weekOffset != 0)) {
-                                        Surface(
-                                            shape = RoundedCornerShape(ExecutingRadii.pill),
-                                            color = colors.accentSoft,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                                .clickable {
-                                                    haptics.calendarSelect()
-                                                    selectedDateIso = todayIso
-                                                    weekOffset = 0
-                                                }
-                                        ) {
-                                            Text(stringResource(R.string.a11y_today),
-                                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                                color = colors.accent,
-                                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                IconButton(
-                                    onClick = {
-                                        haptics.calendarSelect()
-                                        weekOffset += 1
-                                    },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.KeyboardArrowRight,
-                                        contentDescription = stringResource(R.string.a11y_next_week),
-                                        tint = colors.textSecondary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                weekDays.forEach { d ->
-                                    val iso = d.toString()
-                                    val isFuture = d.isAfter(today)
-                                    val isToday = d == today
-                                    val isSelected = iso == selectedDateIso
-                                    val daySummary = remember(allHabits, allLogs, d, today, isFuture) {
-                                        if (isFuture) null
-                                        else {
-                                            val dLogs = allLogs.filter { it.dateIso == iso }.associateBy { it.habitId }
-                                            ExecutionStatsCalculator.summarizeDay(allHabits, dLogs, d, today)
-                                        }
-                                    }
-                                    val isFull = daySummary != null && daySummary.scheduledCount > 0 &&
-                                        daySummary.completedCount == daySummary.scheduledCount
-                                    val isPartial = daySummary != null && daySummary.completedCount > 0 && !isFull
-
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isSelected) colors.accentSoft.copy(alpha = 0.7f) else Color.Transparent)
-                                            .clickable {
-                                                haptics.calendarSelect()
-                                                selectedDateIso = iso
-                                            }
-                                            .padding(vertical = 5.dp)
-                                            .alpha(if (isFuture && !isSelected) 0.55f else 1f),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = d.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault()),
-                                            style = MaterialTheme.typography.labelSmall.copy(
-                                                fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium
-                                            ),
-                                            color = when {
-                                                isSelected -> colors.accent
-                                                isToday -> colors.textPrimary
-                                                else -> colors.textTertiary
-                                            }
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(28.dp)
-                                                .clip(CircleShape)
-                                                .background(
-                                                    when {
-                                                        isFull -> emeraldTint
-                                                        isSelected -> colors.accent
-                                                        isPartial -> colors.accentSoft
-                                                        else -> colors.surface
-                                                    }
-                                                )
-                                                .border(
-                                                    width = if (isToday && !isSelected) ExecutingBorders.standard else ExecutingBorders.hairline,
-                                                    color = when {
-                                                        isFull -> emeraldTint
-                                                        isSelected -> colors.accent
-                                                        isToday -> colors.accentBorder
-                                                        else -> colors.border
-                                                    },
-                                                    shape = CircleShape
-                                                ),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            when {
-                                                isFull -> Icon(
-                                                    imageVector = Icons.Outlined.Check,
-                                                    contentDescription = stringResource(R.string.a11y_completed),
-                                                    tint = Color.White,
-                                                    modifier = Modifier.size(14.dp)
-                                                )
-                                                else -> Text(
-                                                    text = d.dayOfMonth.toString(),
-                                                    style = MaterialTheme.typography.labelSmall.copy(
-                                                        fontWeight = if (isSelected || isToday) FontWeight.Bold else FontWeight.Medium,
-                                                        fontFeatureSettings = "tnum"
-                                                    ),
-                                                    color = when {
-                                                        isSelected -> colors.onAccent
-                                                        isPartial -> colors.accent
-                                                        isToday -> colors.textPrimary
-                                                        else -> colors.textSecondary
-                                                    }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-            }
-
-            item(key = "progress_ring") {
-                ExecutingCard(
-                    elevated = true,
-                    customPadding = PaddingValues(16.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(18.dp)
-                    ) {
-                        ExecutingProgressRing(
-                            progress = completionFraction,
-                            centerLabel = todayRatePercent?.let { "$it%" } ?: "",
-                            centerSubLabel = if (todayRatePercent == null) "No Data" else null,
-                            size = 86.dp,
-                            strokeWidth = 6.dp,
-                            progressColor = if (completionFraction >= 1f) emeraldTint else colors.accent
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                `in`.evorez.executing.ui.components.ExecutingAnimatedCounter(
-                                    valueText = if (effectiveScheduledToday == 0) "No tasks" else "$completedToday / $effectiveScheduledToday",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    color = colors.textPrimary
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .graphicsLayer {
-                                            scaleX = streakScale.value
-                                            scaleY = streakScale.value
-                                        }
-                                        .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                        .background(if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.16f) else colors.surfaceMuted)
-                                        .border(
-                                            ExecutingBorders.hairline,
-                                            if (topCurrentStreak > 0) flameAmber.copy(alpha = 0.45f) else colors.borderSubtle,
-                                            RoundedCornerShape(ExecutingRadii.pill)
-                                        )
-                                        .clickable {
-                                            haptics.buttonPress()
-                                            phase4Actions?.openStreakDetails?.invoke()
-                                        }
-                                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.LocalFireDepartment,
-                                        contentDescription = stringResource(R.string.a11y_streak),
-                                        tint = if (topCurrentStreak > 0) flameAmber else colors.textTertiary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    `in`.evorez.executing.ui.components.ExecutingAnimatedCounter(
-                                        valueText = "${topCurrentStreak}d",
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                        color = if (topCurrentStreak > 0) flameAmber else colors.textSecondary
-                                    )
-                                }
-                            }
-                            Text(
-                                text = when {
-                                    effectiveScheduledToday == 0 -> if (isViewingToday) "no tasks scheduled today" else "nothing scheduled for this day"
-                                    isViewingToday -> "tasks completed today"
-                                    else -> "tasks completed on ${selectedDate.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.ENGLISH))}"
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-                        }
-                    }
-                }
+            item(key = "classic_compact_dashboard_header") {
+                ClassicCompactDashboardHeader(
+                    settings = settings,
+                    nowMinutes = nowMinutes,
+                    today = today,
+                    selectedDate = selectedDate,
+                    isViewingToday = isViewingToday,
+                    weekOffset = weekOffset,
+                    weekDays = weekDays,
+                    allHabits = allHabits,
+                    allLogs = allLogs,
+                    completedToday = completedToday,
+                    effectiveScheduledToday = effectiveScheduledToday,
+                    completionFraction = completionFraction,
+                    todayRatePercent = todayRatePercent,
+                    topCurrentStreak = topCurrentStreak,
+                    streakScaleValue = streakScale.value,
+                    streakTint = flameAmber,
+                    completeTint = emeraldTint,
+                    onSelectDate = { iso ->
+                        selectedDateIso = iso
+                    },
+                    onResetToday = {
+                        selectedDateIso = todayIso
+                        weekOffset = 0
+                    },
+                    onWeekOffsetChange = { next -> weekOffset = next },
+                    onOpenStreakDetails = { phase4Actions?.openStreakDetails?.invoke() }
+                )
             }
 
             if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
@@ -1367,8 +1070,8 @@ fun HomeScreen(
                 )
             }
 
-            // Base Appearance Today's Execution section: compacted by default behind > toggle
-            if (scheduledToday.isNotEmpty()) {
+            // Base Appearance: organized task and habit lists are the primary stacked content.
+            if (scheduledToday.isNotEmpty() || classicTasksForDate.isNotEmpty()) {
                 val remainingToday = scheduledToday.filter { t ->
                     val st = HabitScheduleEngine.resolveDayState(t, selectedDate, todayLogsMap[t.id], today)
                     st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
@@ -1426,6 +1129,26 @@ fun HomeScreen(
 
                         AnimatedVisibility(visible = showTodaysExecution) {
                             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                if (remainingToday.isNotEmpty() || classicTasksForDate.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.ui_home_habits),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.textTertiary
+                                        )
+                                        if (remainingToday.isNotEmpty()) {
+                                            Text(
+                                                text = "${remainingToday.size}",
+                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                                color = colors.textSecondary
+                                            )
+                                        }
+                                    }
+                                }
                                 if (remainingToday.isNotEmpty()) {
                                     ExecutingCard(customPadding = PaddingValues(0.dp)) {
                                         Column(modifier = Modifier.fillMaxWidth()) {
@@ -1533,6 +1256,101 @@ fun HomeScreen(
                                                     }
                                                 }
                                                 if (idx < remainingToday.lastIndex) {
+                                                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (classicTasksForDate.isNotEmpty()) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.ui_home_tasks),
+                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                            color = colors.textTertiary
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.ui_all_tasks),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = colors.accent,
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
+                                                .clickable(onClick = onOpenTasks)
+                                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    ExecutingCard(customPadding = PaddingValues(0.dp)) {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            classicTasksForDate.forEachIndexed { idx, taskEntity ->
+                                                val isSkipped = !taskEntity.isCompleted &&
+                                                    "${taskEntity.id}|${taskEntity.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
+                                                ExecutingSwipeActionRow(
+                                                    enabled = isViewingToday && phase4Actions != null,
+                                                    isCompleted = taskEntity.isCompleted,
+                                                    isSkipped = isSkipped,
+                                                    shape = RoundedCornerShape(14.dp),
+                                                    liteMode = settings.liteMode,
+                                                    reduceMotion = reducedMotion,
+                                                    onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(taskEntity) },
+                                                    onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(taskEntity) }
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .background(colors.surface)
+                                                            .clickable(enabled = isViewingToday && phase4Actions != null) {
+                                                                haptics.habitCheck(!taskEntity.isCompleted)
+                                                                phase4Actions?.swipeCompleteTask?.invoke(taskEntity)
+                                                            }
+                                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = if (isSkipped) "${taskEntity.title} · Skipped" else taskEntity.title,
+                                                            style = MaterialTheme.typography.titleSmall.copy(
+                                                                textDecoration = if (taskEntity.isCompleted || isSkipped) TextDecoration.LineThrough else null
+                                                            ),
+                                                            color = if (taskEntity.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
+                                                            maxLines = 2,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        if (!taskEntity.isCompleted && !isSkipped && phase4Actions != null) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.Timer,
+                                                                contentDescription = stringResource(R.string.a11y_focus_task, taskEntity.title),
+                                                                tint = colors.accent,
+                                                                modifier = Modifier.size(18.dp)
+                                                            )
+                                                        }
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(28.dp)
+                                                                .clip(CircleShape)
+                                                                .background(if (taskEntity.isCompleted) emeraldTint else colors.surfaceMuted)
+                                                                .border(
+                                                                    ExecutingBorders.hairline,
+                                                                    if (taskEntity.isCompleted) emeraldTint else colors.border,
+                                                                    CircleShape
+                                                                ),
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            Icon(
+                                                                imageVector = Icons.Outlined.Check,
+                                                                contentDescription = stringResource(R.string.a11y_complete_task, taskEntity.title),
+                                                                tint = if (taskEntity.isCompleted) Color.White else colors.textTertiary,
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                if (idx < classicTasksForDate.lastIndex) {
                                                     ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
                                                 }
                                             }

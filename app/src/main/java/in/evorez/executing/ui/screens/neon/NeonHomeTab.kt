@@ -23,10 +23,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FlashOn
@@ -98,7 +96,8 @@ internal fun NeonHomeTab(
     onOpenAdd: () -> Unit,
     onOpenFocus: () -> Unit,
     onOpenPlan: () -> Unit,
-    onOpenProfile: () -> Unit
+    onOpenProfile: () -> Unit,
+    onOpenStatus: () -> Unit = {}
 ) {
     val palette = LocalNeonColors.current
     val haptics = LocalExecutingHaptics.current
@@ -223,61 +222,20 @@ internal fun NeonHomeTab(
             )
         }
 
-        // Asymmetric Progress Bento (Large Ring + 3 Stacked Telemetry Cards)
-        item(key = "neon_progress_bento") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                NeonGlassCard(
-                    cornerRadius = 20.dp,
-                    borderBrush = Brush.linearGradient(
-                        listOf(palette.cyan.copy(alpha = 0.65f), palette.violet.copy(alpha = 0.65f), palette.magenta.copy(alpha = 0.65f))
-                    ),
-                    modifier = Modifier.weight(1.05f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 16.dp, horizontal = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        NeonProgressRing(
-                            percent = pct,
-                            subtitle = "DAILY COMPLETE",
-                            size = 132.dp,
-                            strokeDp = 12.dp,
-                            hasData = scheduledForDate.isNotEmpty()
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.weight(0.95f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    NeonBentoStatCard(
-                        icon = Icons.Outlined.LocalFireDepartment,
-                        accent = palette.flameOrange,
-                        value = "$bestStreak Day",
-                        label = "STREAK",
-                        onClick = { phase4Actions?.openStreakDetails?.invoke() }
-                    )
-                    NeonBentoStatCard(
-                        icon = Icons.Outlined.Bolt,
-                        accent = palette.magenta,
-                        value = todayScore?.let { "$it / 100" } ?: "—",
-                        label = "EXECUTION SCORE"
-                    )
-                    NeonBentoStatCard(
-                        icon = Icons.Outlined.EmojiEvents,
-                        accent = palette.lime,
-                        value = "$completedForDate / ${scheduledForDate.size}",
-                        label = "MISSIONS DONE"
-                    )
-                }
-            }
+        // Horizontally snapping summary carousel led by the oversized progress dial.
+        item(key = "neon_summary_carousel") {
+            NeonHomeSummaryCarousel(
+                selectedDate = selectedDate,
+                today = today,
+                pct = pct,
+                completedForDate = completedForDate,
+                scheduledCount = scheduledForDate.size,
+                bestStreak = bestStreak,
+                todayScore = todayScore,
+                onOpenAdd = onOpenAdd,
+                onOpenStreak = { phase4Actions?.openStreakDetails?.invoke() },
+                onOpenScore = onOpenStatus
+            )
         }
 
         if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
