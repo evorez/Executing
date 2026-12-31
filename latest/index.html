@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>EXECUTING — visual rebuild previews</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+         background: #0b0b0d; color: #f2f2f5; -webkit-font-smoothing: antialiased; }
+  header { padding: 20px 16px 12px; border-bottom: 1px solid #23232a; }
+  h1 { margin: 0 0 6px; font-size: 19px; letter-spacing: -0.01em; }
+  .sub { color: #9a9aa8; font-size: 13px; }
+  .facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .fact { background: #17171c; border: 1px solid #26262f; border-radius: 999px; padding: 5px 11px;
+           font-size: 12px; color: #c6c6d2; }
+  .fact b { color: #fff; font-weight: 600; }
+  .controls { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
+               padding: 12px 16px; background: #0b0b0df2; backdrop-filter: blur(12px);
+               border-bottom: 1px solid #23232a; }
+  select { background: #17171c; color: #f2f2f5; border: 1px solid #2c2c36; border-radius: 10px;
+            padding: 9px 11px; font-size: 14px; min-height: 40px; flex: 1 1 130px; }
+  main { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+          gap: 14px; padding: 16px; }
+  .card { margin: 0; }
+  .shot { display: block; width: 100%; padding: 0; border: 1px solid #26262f; border-radius: 14px;
+           overflow: hidden; background: #121216; cursor: zoom-in; }
+  .shot img { display: block; width: 100%; height: auto; }
+  figcaption { display: flex; justify-content: space-between; gap: 8px; padding: 7px 3px 0;
+                font-size: 12px; }
+  .ed { font-weight: 600; }
+  .meta { color: #8d8d9c; }
+  .card.hidden { display: none; }
+  dialog { border: 0; padding: 0; background: #000; max-width: 100vw; max-height: 100vh; }
+  dialog::backdrop { background: #000000d9; }
+  dialog img { display: block; max-width: 100vw; max-height: 100vh; object-fit: contain; }
+  footer { padding: 8px 16px 28px; color: #7c7c8c; font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>EXECUTING — visual rebuild previews</h1>
+  <div class="sub">Compose host-side render (Robolectric native graphics, JVM). Not a device screenshot.</div>
+  <div class="facts">
+    <span class="fact">Commit <b>b956e4a4d722a9995664b60b266673b60c1cbbb9</b></span>
+    <span class="fact">Phase <b>00</b></span>
+    <span class="fact">Rendered <b>2026-12-31T19:30:42Z</b></span>
+    <span class="fact">Method <b>Compose host-side render (Robolectric native graphics, JVM)</b></span>
+    <span class="fact">Verification <b>rendered; not yet visually inspected</b></span>
+  </div>
+</header>
+<div class="controls">
+  <select id="f-edition" aria-label="Filter by edition"><option value="">All editions</option><option value="classic">Classic</option><option value="vertex">Vertex</option><option value="neon">Neon</option><option value="aura">Aura</option></select>
+  <select id="f-appearance" aria-label="Filter by appearance"><option value="">Light and dark</option><option value="dark">Dark</option><option value="light">Light</option></select>
+  <select id="f-dataset" aria-label="Filter by dataset"><option value="">All datasets</option><option value="empty">Empty</option><option value="heavy">Heavy</option><option value="standard">Standard</option></select>
+</div>
+<main id="grid">
+      <figure class="card" data-edition="aura" data-appearance="dark" data-dataset="empty">
+        <button class="shot" type="button" data-src="aura_dataset_empty.png" aria-label="Open aura_dataset_empty.png fullscreen">
+          <img src="aura_dataset_empty.png" alt="Aura home, dark, empty data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Aura</span>
+          <span class="meta">dark &middot; empty</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="aura" data-appearance="dark" data-dataset="heavy">
+        <button class="shot" type="button" data-src="aura_dataset_heavy.png" aria-label="Open aura_dataset_heavy.png fullscreen">
+          <img src="aura_dataset_heavy.png" alt="Aura home, dark, heavy data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Aura</span>
+          <span class="meta">dark &middot; heavy</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="aura" data-appearance="dark" data-dataset="standard">
+        <button class="shot" type="button" data-src="aura_dataset_standard.png" aria-label="Open aura_dataset_standard.png fullscreen">
+          <img src="aura_dataset_standard.png" alt="Aura home, dark, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Aura</span>
+          <span class="meta">dark &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="aura" data-appearance="dark" data-dataset="standard">
+        <button class="shot" type="button" data-src="aura_home_dark.png" aria-label="Open aura_home_dark.png fullscreen">
+          <img src="aura_home_dark.png" alt="Aura home, dark, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Aura</span>
+          <span class="meta">dark &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="aura" data-appearance="light" data-dataset="standard">
+        <button class="shot" type="button" data-src="aura_home_light.png" aria-label="Open aura_home_light.png fullscreen">
+          <img src="aura_home_light.png" alt="Aura home, light, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Aura</span>
+          <span class="meta">light &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="classic" data-appearance="dark" data-dataset="empty">
+        <button class="shot" type="button" data-src="classic_dataset_empty.png" aria-label="Open classic_dataset_empty.png fullscreen">
+          <img src="classic_dataset_empty.png" alt="Classic home, dark, empty data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Classic</span>
+          <span class="meta">dark &middot; empty</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="classic" data-appearance="dark" data-dataset="heavy">
+        <button class="shot" type="button" data-src="classic_dataset_heavy.png" aria-label="Open classic_dataset_heavy.png fullscreen">
+          <img src="classic_dataset_heavy.png" alt="Classic home, dark, heavy data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Classic</span>
+          <span class="meta">dark &middot; heavy</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="classic" data-appearance="dark" data-dataset="standard">
+        <button class="shot" type="button" data-src="classic_dataset_standard.png" aria-label="Open classic_dataset_standard.png fullscreen">
+          <img src="classic_dataset_standard.png" alt="Classic home, dark, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Classic</span>
+          <span class="meta">dark &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="classic" data-appearance="dark" data-dataset="standard">
+        <button class="shot" type="button" data-src="classic_home_dark.png" aria-label="Open classic_home_dark.png fullscreen">
+          <img src="classic_home_dark.png" alt="Classic home, dark, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Classic</span>
+          <span class="meta">dark &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="classic" data-appearance="light" data-dataset="standard">
+        <button class="shot" type="button" data-src="classic_home_light.png" aria-label="Open classic_home_light.png fullscreen">
+          <img src="classic_home_light.png" alt="Classic home, light, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Classic</span>
+          <span class="meta">light &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="neon" data-appearance="dark" data-dataset="empty">
+        <button class="shot" type="button" data-src="neon_dataset_empty.png" aria-label="Open neon_dataset_empty.png fullscreen">
+          <img src="neon_dataset_empty.png" alt="Neon home, dark, empty data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Neon</span>
+          <span class="meta">dark &middot; empty</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="neon" data-appearance="dark" data-dataset="heavy">
+        <button class="shot" type="button" data-src="neon_dataset_heavy.png" aria-label="Open neon_dataset_heavy.png fullscreen">
+          <img src="neon_dataset_heavy.png" alt="Neon home, dark, heavy data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Neon</span>
+          <span class="meta">dark &middot; heavy</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="neon" data-appearance="dark" data-dataset="standard">
+        <button class="shot" type="button" data-src="neon_dataset_standard.png" aria-label="Open neon_dataset_standard.png fullscreen">
+          <img src="neon_dataset_standard.png" alt="Neon home, dark, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Neon</span>
+          <span class="meta">dark &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="neon" data-appearance="dark" data-dataset="standard">
+        <button class="shot" type="button" data-src="neon_home_dark.png" aria-label="Open neon_home_dark.png fullscreen">
+          <img src="neon_home_dark.png" alt="Neon home, dark, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Neon</span>
+          <span class="meta">dark &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="neon" data-appearance="light" data-dataset="standard">
+        <button class="shot" type="button" data-src="neon_home_light.png" aria-label="Open neon_home_light.png fullscreen">
+          <img src="neon_home_light.png" alt="Neon home, light, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Neon</span>
+          <span class="meta">light &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="vertex" data-appearance="dark" data-dataset="empty">
+        <button class="shot" type="button" data-src="vertex_dataset_empty.png" aria-label="Open vertex_dataset_empty.png fullscreen">
+          <img src="vertex_dataset_empty.png" alt="Vertex home, dark, empty data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Vertex</span>
+          <span class="meta">dark &middot; empty</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="vertex" data-appearance="dark" data-dataset="heavy">
+        <button class="shot" type="button" data-src="vertex_dataset_heavy.png" aria-label="Open vertex_dataset_heavy.png fullscreen">
+          <img src="vertex_dataset_heavy.png" alt="Vertex home, dark, heavy data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Vertex</span>
+          <span class="meta">dark &middot; heavy</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="vertex" data-appearance="dark" data-dataset="standard">
+        <button class="shot" type="button" data-src="vertex_dataset_standard.png" aria-label="Open vertex_dataset_standard.png fullscreen">
+          <img src="vertex_dataset_standard.png" alt="Vertex home, dark, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Vertex</span>
+          <span class="meta">dark &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="vertex" data-appearance="dark" data-dataset="standard">
+        <button class="shot" type="button" data-src="vertex_home_dark.png" aria-label="Open vertex_home_dark.png fullscreen">
+          <img src="vertex_home_dark.png" alt="Vertex home, dark, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Vertex</span>
+          <span class="meta">dark &middot; standard</span>
+        </figcaption>
+      </figure>
+      <figure class="card" data-edition="vertex" data-appearance="light" data-dataset="standard">
+        <button class="shot" type="button" data-src="vertex_home_light.png" aria-label="Open vertex_home_light.png fullscreen">
+          <img src="vertex_home_light.png" alt="Vertex home, light, standard data" loading="lazy" />
+        </button>
+        <figcaption>
+          <span class="ed">Vertex</span>
+          <span class="meta">light &middot; standard</span>
+        </figcaption>
+      </figure>
+</main>
+<footer>
+  Rendered from the shipping Kotlin/Compose sources. Host-side rendering proves layout, type,
+  colour and hierarchy; it does not prove GPU blur, motion smoothness or on-device behaviour,
+  which stay recorded as device verification.
+</footer>
+<dialog id="lightbox"><img id="lightbox-img" alt="" /></dialog>
+<script>
+  const filters = ['edition', 'appearance', 'dataset'];
+  const cards = [...document.querySelectorAll('.card')];
+  function apply() {
+    const want = Object.fromEntries(filters.map(f => [f, document.getElementById('f-' + f).value]));
+    cards.forEach(c => {
+      const hide = filters.some(f => want[f] && c.dataset[f] !== want[f]);
+      c.classList.toggle('hidden', hide);
+    });
+  }
+  filters.forEach(f => document.getElementById('f-' + f).addEventListener('change', apply));
+  const dlg = document.getElementById('lightbox');
+  const dlgImg = document.getElementById('lightbox-img');
+  document.querySelectorAll('.shot').forEach(b => b.addEventListener('click', () => {
+    dlgImg.src = b.dataset.src;
+    dlgImg.alt = b.querySelector('img').alt;
+    dlg.showModal();
+  }));
+  dlg.addEventListener('click', () => dlg.close());
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && dlg.open) dlg.close(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,151 @@
+{
+  "meta": {
+    "commit": "b956e4a4d722a9995664b60b266673b60c1cbbb9",
+    "phase": "00",
+    "rendered_at": "2026-12-31T19:30:42Z",
+    "method": "Compose host-side render (Robolectric native graphics, JVM)",
+    "verification": "rendered; not yet visually inspected"
+  },
+  "tiles": [
+    {
+      "file": "aura_dataset_empty.png",
+      "edition": "aura",
+      "appearance": "dark",
+      "dataset": "empty",
+      "recognised": true
+    },
+    {
+      "file": "aura_dataset_heavy.png",
+      "edition": "aura",
+      "appearance": "dark",
+      "dataset": "heavy",
+      "recognised": true
+    },
+    {
+      "file": "aura_dataset_standard.png",
+      "edition": "aura",
+      "appearance": "dark",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "aura_home_dark.png",
+      "edition": "aura",
+      "appearance": "dark",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "aura_home_light.png",
+      "edition": "aura",
+      "appearance": "light",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "classic_dataset_empty.png",
+      "edition": "classic",
+      "appearance": "dark",
+      "dataset": "empty",
+      "recognised": true
+    },
+    {
+      "file": "classic_dataset_heavy.png",
+      "edition": "classic",
+      "appearance": "dark",
+      "dataset": "heavy",
+      "recognised": true
+    },
+    {
+      "file": "classic_dataset_standard.png",
+      "edition": "classic",
+      "appearance": "dark",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "classic_home_dark.png",
+      "edition": "classic",
+      "appearance": "dark",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "classic_home_light.png",
+      "edition": "classic",
+      "appearance": "light",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "neon_dataset_empty.png",
+      "edition": "neon",
+      "appearance": "dark",
+      "dataset": "empty",
+      "recognised": true
+    },
+    {
+      "file": "neon_dataset_heavy.png",
+      "edition": "neon",
+      "appearance": "dark",
+      "dataset": "heavy",
+      "recognised": true
+    },
+    {
+      "file": "neon_dataset_standard.png",
+      "edition": "neon",
+      "appearance": "dark",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "neon_home_dark.png",
+      "edition": "neon",
+      "appearance": "dark",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "neon_home_light.png",
+      "edition": "neon",
+      "appearance": "light",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "vertex_dataset_empty.png",
+      "edition": "vertex",
+      "appearance": "dark",
+      "dataset": "empty",
+      "recognised": true
+    },
+    {
+      "file": "vertex_dataset_heavy.png",
+      "edition": "vertex",
+      "appearance": "dark",
+      "dataset": "heavy",
+      "recognised": true
+    },
+    {
+      "file": "vertex_dataset_standard.png",
+      "edition": "vertex",
+      "appearance": "dark",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "vertex_home_dark.png",
+      "edition": "vertex",
+      "appearance": "dark",
+      "dataset": "standard",
+      "recognised": true
+    },
+    {
+      "file": "vertex_home_light.png",
+      "edition": "vertex",
+      "appearance": "light",
+      "dataset": "standard",
+      "recognised": true
+    }
+  ]
+}
