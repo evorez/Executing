@@ -13,18 +13,22 @@ import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.HabitDayState
 import `in`.evorez.executing.ui.components.widgets.rememberComputedMetrics
 import `in`.evorez.executing.ui.screens.aura.AuraHomeTab
+import `in`.evorez.executing.ui.screens.aura.AuraWaveBackdrop
 import `in`.evorez.executing.ui.screens.aura.AuraWidgetHostContext
 import `in`.evorez.executing.ui.screens.aura.LocalAuraColors
 import `in`.evorez.executing.ui.screens.aura.buildAuraPalette
 import `in`.evorez.executing.ui.screens.home.HomeScreen
 import `in`.evorez.executing.ui.screens.neon.LocalNeonColors
+import `in`.evorez.executing.ui.screens.neon.NeonBackdropCanvas
 import `in`.evorez.executing.ui.screens.neon.NeonHomeTab
 import `in`.evorez.executing.ui.screens.neon.NeonWidgetHostContext
 import `in`.evorez.executing.ui.screens.neon.neonColorsFor
 import `in`.evorez.executing.ui.screens.vertex.LocalVertexColors
+import `in`.evorez.executing.ui.screens.vertex.VertexBackdropCanvas
 import `in`.evorez.executing.ui.screens.vertex.VertexHomeTab
 import `in`.evorez.executing.ui.screens.vertex.VertexWidgetHostContext
 import `in`.evorez.executing.ui.screens.vertex.vertexColorsFor
+import androidx.compose.foundation.background
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import `in`.evorez.executing.ui.theme.LocalAppSettings
 import `in`.evorez.executing.ui.theme.ThemeAccentCatalog
@@ -67,15 +71,32 @@ fun ProductionHome(
                 accentIntensity = resolved.accentIntensity
             )
         }
+        // Each edition root paints its own canvas before the tab content. Reproducing that here
+        // is what makes the render match the device — AURA on a bare ComposeView previously
+        // rasterised onto a transparent (black) backdrop and read as a dark-mode bug.
         val content: @Composable () -> Unit = {
-            Box(modifier = modifier.fillMaxSize()) {
-                when (edition) {
-                    AppEdition.CLASSIC -> ClassicProductionHome(settings, habits, logs)
-                    AppEdition.VERTEX -> VertexProductionHome(settings, habits, logs)
-                    AppEdition.NEON -> NeonProductionHome(settings, habits, logs)
-                    AppEdition.AURA -> AuraProductionHome(settings, habits, logs)
-                    else -> Unit // LUMINA and MOCHI are frozen and not rendered here.
+            when (edition) {
+                AppEdition.CLASSIC -> Box(modifier.fillMaxSize().background(ExecutingTheme.colors.background)) {
+                    ClassicProductionHome(settings, habits, logs)
                 }
+                AppEdition.VERTEX -> {
+                    val palette = vertexColorsFor(isDark = isDark, accentOverride = accentOverride)
+                    Box(modifier.fillMaxSize().background(palette.canvasBg)) {
+                        VertexBackdropCanvas(modifier = Modifier.fillMaxSize())
+                        VertexProductionHome(settings, habits, logs)
+                    }
+                }
+                AppEdition.NEON -> {
+                    val palette = neonColorsFor(isDark, accentOverride)
+                    Box(modifier.fillMaxSize().background(palette.canvasBg)) {
+                        NeonBackdropCanvas()
+                        NeonProductionHome(settings, habits, logs)
+                    }
+                }
+                AppEdition.AURA -> AuraWaveBackdrop(modifier = modifier) {
+                    AuraProductionHome(settings, habits, logs)
+                }
+                else -> Unit // LUMINA and MOCHI are frozen and not rendered here.
             }
         }
 
