@@ -172,7 +172,30 @@ class RenderPreviewScreensTest {
         val file = File(outputDir, fileName)
         FileOutputStream(file).use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
         check(file.length() > 0L) { "Render produced an empty PNG: ${file.absolutePath}" }
+        check(!isFlat(bitmap)) {
+            "Render is a single flat colour — Compose never drew to the bitmap: ${file.absolutePath}"
+        }
         println("PREVIEW_RENDERED\t$fileName\t${file.length()}")
+    }
+
+    /**
+     * A blank or single-colour bitmap means the Compose frame never landed. Sampling the grid
+     * catches that without depending on any particular pixel's exact colour.
+     */
+    private fun isFlat(bitmap: Bitmap): Boolean {
+        val first = bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)
+        val stepX = (bitmap.width / 12).coerceAtLeast(1)
+        val stepY = (bitmap.height / 24).coerceAtLeast(1)
+        var y = 0
+        while (y < bitmap.height) {
+            var x = 0
+            while (x < bitmap.width) {
+                if (bitmap.getPixel(x, y) != first) return false
+                x += stepX
+            }
+            y += stepY
+        }
+        return true
     }
 }
 
