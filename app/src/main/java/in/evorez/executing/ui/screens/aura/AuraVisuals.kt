@@ -19,11 +19,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -33,7 +30,6 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -45,10 +41,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,7 +54,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,7 +73,7 @@ import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
 import `in`.evorez.executing.ui.components.outwardGlassShadow
-import `in`.evorez.executing.ui.navigation.AuraLiquidGlassNavBar
+import `in`.evorez.executing.ui.navigation.EngineNavBar
 import `in`.evorez.executing.ui.navigation.EditionNavItem
 import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -741,9 +734,9 @@ fun AuraBottomNavBar(
             AuraTab.INSIGHTS -> 4
         }
     }
-    // Aura renders its own Liquid Glass capsule ([AuraLiquidGlassNavBar]) inside the shell's
-    // floating pill host: real backdrop blur comes from the host, and the bar owns the travelling
-    // lens, its refraction rim, shadow and spring physics. Destinations, order, callbacks, the
+    // Aura mounts the shared floating navigation engine ([EngineNavBar]) inside the shell's
+    // floating pill host: real backdrop blur comes from the host, and the engine owns the
+    // travelling lens, its stretch, shadow and spring physics. Destinations, order, callbacks, the
     // optional Focus tab and navigation state are unchanged.
     val tabDescriptions = if (!showFocusTab) {
         listOf(
@@ -761,7 +754,7 @@ fun AuraBottomNavBar(
             stringResource(R.string.a11y_aura_tab_insights)
         )
     }
-    AuraLiquidGlassNavBar(
+    EngineNavBar(
         items = items,
         selectedIndex = selectedIndex,
         onSelectIndex = { idx ->
@@ -777,8 +770,6 @@ fun AuraBottomNavBar(
                 }
             }
         },
-        activeContentColor = palette.accent,
-        inactiveContentColor = palette.inkSecondary,
         tabDescriptions = tabDescriptions,
         hostedInExternalPill = useExternalGlassSurface,
         iconSize = 22.dp,

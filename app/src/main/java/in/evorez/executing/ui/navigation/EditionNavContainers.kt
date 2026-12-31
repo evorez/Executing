@@ -63,6 +63,62 @@ import `in`.evorez.executing.ui.theme.ExecutingTheme
  * The parameter list mirrors [EditionSlidingNavBar] on purpose, so wiring an edition over is a
  * one-word change at its call site and the diff stays reviewable.
  */
+/**
+ * The single floating liquid-glass navigation bar for the eligible editions.
+ *
+ * Geometry, motion, drag handling, settling and accessibility come from
+ * [FloatingGlassNavBar]; the edition contributes only its own ink and tint
+ * ([EditionFloatingNavBar]). Every eligible edition mounts this one composable, so they cannot
+ * drift apart in behaviour, only in surface treatment.
+ */
+@Composable
+fun EngineNavBar(
+    items: List<EditionNavItem>,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    dockedFullWidth: Boolean = false,
+    hostedInExternalPill: Boolean = false,
+    showLabels: Boolean = ExecutingTheme.settings.showNavLabels,
+    iconSize: Dp = 22.dp,
+    labelFontSize: TextUnit = 11.5.sp,
+    tabDescriptions: List<String> = emptyList(),
+    onInteractionChanged: (Boolean) -> Unit = {}
+) {
+    val surface = editionNavSurface(ExecutingTheme.settings.appEdition)
+    Box(
+        modifier = modifier.then(
+            when {
+                hostedInExternalPill -> Modifier.fillMaxSize()
+                dockedFullWidth -> Modifier.fillMaxWidth()
+                else -> Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(
+                        start = EditionNavbarLayout.HorizontalMarginDp,
+                        end = EditionNavbarLayout.HorizontalMarginDp,
+                        bottom = EditionNavbarLayout.PillBottomMarginDp
+                    )
+            }
+        )
+    ) {
+        FloatingGlassNavBar(
+            items = items,
+            selectedIndex = selectedIndex,
+            onSelectIndex = onSelectIndex,
+            surface = surface,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (hostedInExternalPill) Modifier.fillMaxSize() else Modifier.height(surface.barHeight)),
+            iconSize = iconSize,
+            labelFontSize = labelFontSize,
+            showNavLabels = showLabels,
+            tabDescriptions = tabDescriptions,
+            onInteractionChanged = onInteractionChanged
+        )
+    }
+}
+
 @Composable
 fun EditionChromeNavBar(
     items: List<EditionNavItem>,
@@ -92,22 +148,22 @@ fun EditionChromeNavBar(
     if (items.isEmpty()) return
     val edition = ExecutingTheme.settings.appEdition
     when (edition) {
-        AppEdition.VERTEX -> VertexSegmentedNavBar(
+        AppEdition.VERTEX -> EngineNavBar(
             items, selectedIndex, onSelectIndex, containerColor, containerBorderColor,
             activeContentColor, inactiveContentColor, modifier, horizontalMargin, navHeight,
             iconSize, showLabels, hostedInExternalPill, dockedFullWidth
         )
-        AppEdition.NEON -> NeonCapsuleNavBar(
+        AppEdition.NEON -> EngineNavBar(
             items, selectedIndex, onSelectIndex, containerColor, containerBorderColor,
             activeContentColor, inactiveContentColor, modifier, horizontalMargin, navHeight,
             iconSize, labelFontSize, showLabels, hostedInExternalPill, dockedFullWidth
         )
-        AppEdition.AURA -> AuraRuleNavBar(
+        AppEdition.AURA -> EngineNavBar(
             items, selectedIndex, onSelectIndex, containerBorderColor,
             activeContentColor, inactiveContentColor, modifier, horizontalMargin, navHeight,
             iconSize, showLabels, hostedInExternalPill, dockedFullWidth
         )
-        AppEdition.CLASSIC -> ClassicUnderlineNavBar(
+        AppEdition.CLASSIC -> EngineNavBar(
             items, selectedIndex, onSelectIndex, containerColor, containerBorderColor,
             activeContentColor, inactiveContentColor, modifier, horizontalMargin, navHeight,
             iconSize, showLabels, hostedInExternalPill, dockedFullWidth

@@ -6,7 +6,7 @@ import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.ui.components.ExecutingCard
 import `in`.evorez.executing.ui.components.ExecutingSecondaryButton
-import `in`.evorez.executing.ui.navigation.AuraLiquidGlassNavBar
+import `in`.evorez.executing.ui.navigation.EngineNavBar
 import `in`.evorez.executing.ui.navigation.EditionNavItem
 import `in`.evorez.executing.ui.screens.aura.AuraTab
 import `in`.evorez.executing.ui.screens.aura.LocalAuraColors
@@ -252,17 +252,15 @@ private fun AuraNavPreviewFrame() {
             .padding(vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        AuraLiquidGlassNavBar(
+        EngineNavBar(
             items = items,
             selectedIndex = 0,
             onSelectIndex = {},
-            activeContentColor = palette.accent,
-            inactiveContentColor = palette.inkSecondary,
             tabDescriptions = descriptions,
             modifier = Modifier
                 .width(320.dp)
                 .height(64.dp),
-            hostedInExternalPill = false
+            hostedInExternalPill = true
         )
     }
 }

@@ -1488,8 +1488,7 @@ fun ExecutingAppShell(
                             PrimaryTab.STATS -> 3
                         }
                     }
-                    val navColors = colorsState.value
-                    EditionChromeNavBar(
+                    EngineNavBar(
                         items = navItems,
                         selectedIndex = navIndex,
                         onSelectIndex = { idx ->
@@ -1512,18 +1511,6 @@ fun ExecutingAppShell(
                                 }
                             }
                         },
-                        containerColor = navColors.surfaceElevated,
-                        containerBorderColor = navColors.border,
-                        lensFillBrush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(
-                                navColors.accent.copy(alpha = 0.18f),
-                                navColors.accent.copy(alpha = 0.06f)
-                            )
-                        ),
-                        activeContentColor = navColors.accent,
-                        // Semantic colour, not a literal: unselected nav icons sit at the theme's
-                        // secondary text tier, which the contrast audit already guarantees.
-                        inactiveContentColor = navColors.textSecondary,
                         hostedInExternalPill = true,
                         showLabels = navSettings.showNavLabels,
                         onInteractionChanged = { interacting -> isNavInteracting = interacting }
