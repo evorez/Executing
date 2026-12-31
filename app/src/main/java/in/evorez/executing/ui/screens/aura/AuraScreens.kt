@@ -909,7 +909,7 @@ private fun AuraSearchPanel(
 // SCREEN 1 — TODAY (Aura Glass + Universal All-Widget Board)
 // =========================================================================
 @Composable
-private fun AuraHomeTab(
+internal fun AuraHomeTab(
     settings: AppSettings,
     widgetCtx: AuraWidgetHostContext,
     bottomClearance: androidx.compose.ui.unit.Dp,

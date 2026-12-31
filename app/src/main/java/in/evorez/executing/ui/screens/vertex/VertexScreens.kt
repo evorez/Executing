@@ -806,7 +806,7 @@ fun VertexEditionRoot(
     }
 }
 
-private data class VertexWidgetHostContext(
+internal data class VertexWidgetHostContext(
     val layout: List<UniversalWidgetInstance>,
     val data: UniversalWidgetBoardData,
     val editMode: Boolean,
@@ -863,7 +863,7 @@ private fun VertexWidgetSlot(
 /* -------------------------------------------------------------------------- */
 
 @Composable
-private fun VertexHomeTab(
+internal fun VertexHomeTab(
     settings: AppSettings,
     activeHabits: List<HabitEntity>,
     allHabits: List<HabitEntity> = activeHabits,

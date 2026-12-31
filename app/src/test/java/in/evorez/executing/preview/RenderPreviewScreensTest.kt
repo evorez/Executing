@@ -2,6 +2,7 @@ package `in`.evorez.executing.preview
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Looper
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -9,12 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.dp
-import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.ui.components.premium.EditionHomePreview
-import `in`.evorez.executing.ui.components.premium.EditionPreviewData
-import `in`.evorez.executing.ui.components.premium.EditionPreviewHabit
-import `in`.evorez.executing.ui.theme.ExecutingTheme
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -27,30 +23,25 @@ import java.io.FileOutputStream
 import java.time.Duration as JavaDuration
 
 /**
- * Phase 00 — the rendered-preview pipeline.
+ * Phase 00/01/02 — rendered previews of the REAL production home page.
  *
- * A screenshot enters the gallery only through this code path: a real `ComposeView` hosted by a
- * real Robolectric activity, composed by the real Compose runtime, drawn through `View.draw` and
- * written as PNG. Nothing here is an HTML mock-up, a generated image, or a file carried over from
- * an earlier phase.
+ * Each render hosts the same composable the router calls for that edition: `HomeScreen` (CLASSIC),
+ * `HomeScreen` is production; VERTEX/NEON/AURA go through `VertexHomeTab`, `NeonHomeTab`,
+ * `AuraHomeTab` — all wrapped in `ProductionHome`, which applies the same `ExecutingTheme` and
+ * edition palette provision the app shells do. There is no preview-only UI: if a redesign changes
+ * the home screen, the screenshot changes.
  *
- * Deliberate limits, recorded so the gallery can state them honestly:
- *  - Robolectric's native graphics mode rasterises Compose but does not run the device GPU. This
- *    proves layout, type, colour and hierarchy; it does not prove blur, animation or frame pacing.
- *  - No Compose test rule is used: `ui-test-junit4` is an `androidTest` dependency here, and a new
- *    `testImplementation` would be a new dependency. `View.draw` needs none.
- *  - The surface is the app's own `EditionHomePreview`, the same composable its edition gallery
- *    uses, fed `PreviewFixtures` — never a live account.
- *
- * `@Config(sdk = [35])` matches the offline Robolectric runtime cached in CI
- * (`android-all-instrumented-15-...`), so nothing here reaches the network.
+ * `@Config(sdk = [35])` matches the offline Android 15 Robolectric jar CI caches, so nothing
+ * reaches the network. Robolectric's native graphics mode rasterises Compose but does not run the
+ * device GPU: layout, type, colour and hierarchy are proven; blur, motion and device behaviour are
+ * not, and stay marked as device verification.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
 class RenderPreviewScreensTest {
 
-    /** Editions this rebuild may change. MOCHI and LUMINA are frozen and never rendered here. */
+    /** Editions the rebuild may change. MOCHI and LUMINA are frozen and are never rendered here. */
     private val editableEditions =
         listOf(AppEdition.CLASSIC, AppEdition.VERTEX, AppEdition.NEON, AppEdition.AURA)
 
@@ -63,12 +54,12 @@ class RenderPreviewScreensTest {
     }
 
     @Test
-    fun everyEditableEdition_rendersHomeInLightAndDark() {
+    fun productionHome_rendersEveryEditableEditionInLightAndDark() {
         editableEditions.forEach { edition ->
             listOf(false, true).forEach { isDark ->
                 val mode = if (isDark) "dark" else "light"
                 writePng(
-                    render(edition, isDark, PreviewFixtures.DataSet.STANDARD),
+                    render(edition, isDark, ProductionFixtureData.DataSet.STANDARD),
                     "${edition.name.lowercase()}_home_$mode.png"
                 )
             }
@@ -76,81 +67,36 @@ class RenderPreviewScreensTest {
     }
 
     @Test
-    fun editableEditions_coverEmptyAndHeavyAccounts() {
+    fun productionHome_coversEmptyAndHeavyAccounts() {
         editableEditions.forEach { edition ->
-            PreviewFixtures.DataSet.entries.forEach { set ->
+            listOf(ProductionFixtureData.DataSet.EMPTY, ProductionFixtureData.DataSet.HEAVY).forEach { set ->
                 writePng(
-                    render(edition, isDark = true, scenario = set),
+                    render(edition, isDark = true, dataSet = set),
                     "${edition.name.lowercase()}_dataset_${set.name.lowercase()}.png"
                 )
             }
         }
     }
 
-    private fun dataFor(
-        edition: AppEdition,
-        isDark: Boolean,
-        scenario: PreviewFixtures.DataSet
-    ): EditionPreviewData {
-        val items = PreviewFixtures.itemsFor(scenario)
-        val (done, total) = PreviewFixtures.progressFor(scenario)
-        return EditionPreviewData(
-            edition = edition,
-            isDark = isDark,
-            dateLabel = "Friday · Today",
-            greeting = PreviewFixtureCopy.greetingFor(edition),
-            executionScore = if (total == 0) 0 else (done * 100 / total).coerceIn(0, 100),
-            scoreDeltaLabel = if (total == 0) "No history yet" else "+6% vs last week",
-            streakDays = if (total == 0) 0 else 14,
-            bestStreakDays = if (total == 0) 0 else 21,
-            completedCount = done,
-            totalCount = total,
-            focusMinutesToday = PreviewFixtures.focusMinutesFor(scenario),
-            rankTitle = if (total == 0) "Unranked" else "Vanguard",
-            highlights = PreviewFixtureCopy.highlightsFor(edition),
-            weeklyTrend = listOf(0.56f, 0.68f, 0.74f, 0.62f, 0.86f, 0.78f, 0.84f),
-            habits = items.mapIndexed { index, item ->
-                EditionPreviewHabit(
-                    id = "fixture_${scenario.name.lowercase()}_$index",
-                    name = item.name,
-                    category = item.category,
-                    detail = item.detail,
-                    completedDetail = item.detail,
-                    iconKey = item.iconKey,
-                    completed = item.state == PreviewFixtures.FixtureItem.State.DONE
-                )
-            }
-        )
-    }
-
-    /** Hosts the real home preview, lets Compose finish a frame, then rasterises the view tree. */
+    /**
+     * Hosts the real production home, lets Compose settle a frame, then rasterises the view tree.
+     */
     private fun render(
         edition: AppEdition,
         isDark: Boolean,
-        scenario: PreviewFixtures.DataSet
+        dataSet: ProductionFixtureData.DataSet
     ): Bitmap {
-        // ComponentActivity is registered on the debug variant by ui-test-manifest, the same
-        // activity the instrumented Compose tests host themselves in.
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         val composeView = ComposeView(activity)
         activity.setContentView(composeView)
         composeView.setContent {
-            ExecutingTheme(settings = AppSettings(appEdition = edition)) {
-                Box(Modifier.size(390.dp, 844.dp)) {
-                    EditionHomePreview(
-                        data = dataFor(edition, isDark, scenario),
-                        showFloatingNavBar = false,
-                        interactive = false
-                    )
-                }
+            Box(Modifier.size(390.dp, 844.dp)) {
+                ProductionHome(edition = edition, isDark = isDark, dataSet = dataSet)
             }
         }
 
-        // Compose composes and lays out on its own frame; advance the Robolectric clock so the
-        // first frame actually occurs before we rasterise it.
         idleFor(32)
-
         val widthSpec = View.MeasureSpec.makeMeasureSpec(captureWidthPx, View.MeasureSpec.EXACTLY)
         val heightSpec = View.MeasureSpec.makeMeasureSpec(captureHeightPx, View.MeasureSpec.EXACTLY)
         composeView.measure(widthSpec, heightSpec)
@@ -165,7 +111,7 @@ class RenderPreviewScreensTest {
     }
 
     private fun idleFor(millis: Long) {
-        shadowOf(android.os.Looper.getMainLooper()).idleFor(JavaDuration.ofMillis(millis))
+        shadowOf(Looper.getMainLooper()).idleFor(JavaDuration.ofMillis(millis))
     }
 
     private fun writePng(bitmap: Bitmap, fileName: String) {
@@ -196,26 +142,5 @@ class RenderPreviewScreensTest {
             y += stepY
         }
         return true
-    }
-}
-
-/** Per-edition copy that stays with the render harness rather than the app's string resources. */
-object PreviewFixtureCopy {
-    fun greetingFor(edition: AppEdition): String = when (edition) {
-        AppEdition.CLASSIC -> "Today"
-        AppEdition.VERTEX -> "Command"
-        AppEdition.NEON -> "Protocol"
-        AppEdition.AURA -> "Studio"
-        AppEdition.LUMINA -> "Good morning"
-        AppEdition.MOCHI -> "Today's flow"
-    }
-
-    fun highlightsFor(edition: AppEdition): List<String> = when (edition) {
-        AppEdition.CLASSIC -> listOf("Today", "Streak", "Focus")
-        AppEdition.VERTEX -> listOf("Score", "Trend", "Top 3")
-        AppEdition.NEON -> listOf("Dial", "Streak", "Momentum")
-        AppEdition.AURA -> listOf("Today", "Agenda", "Reflection")
-        AppEdition.LUMINA -> listOf("Dawn", "Focus", "Calm")
-        AppEdition.MOCHI -> listOf("Flow", "Soft", "Daily")
     }
 }
