@@ -575,16 +575,40 @@ fun HomeScreen(
     }
 
     val densityTokens = ExecutingTheme.density
+    // Page grid per edition. Anything not named here keeps the original spacing exactly.
+    val homeRhythmEdition = settings.appEdition
+    val homeHorizontalInset = when (homeRhythmEdition) {
+        AppEdition.VERTEX -> 12.dp
+        AppEdition.NEON -> 20.dp
+        AppEdition.AURA -> 24.dp
+        else -> densityTokens.horizontalMargin
+    }
+    val homeSectionGap = when (homeRhythmEdition) {
+        AppEdition.VERTEX -> (densityTokens.listSpacing - 2.dp).coerceAtLeast(4.dp)
+        AppEdition.NEON -> densityTokens.listSpacing + 4.dp
+        AppEdition.AURA -> densityTokens.listSpacing + 8.dp
+        else -> densityTokens.listSpacing
+    }
+    val homeTopInset = when (homeRhythmEdition) {
+        AppEdition.VERTEX -> 2.dp
+        AppEdition.NEON -> 8.dp
+        AppEdition.AURA -> 12.dp
+        else -> 4.dp
+    }
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
+        // Home structure starts with its rhythm, not its colours. Each edition gets its own page
+        // grid: Base Appearance balanced, Vertex dense and instrumented, Neon generous with room for
+        // its glow, Aura wide and editorial with the largest section gaps in the app. Same content,
+        // different composition — legible from three metres away, and still legible in greyscale.
         contentPadding = PaddingValues(
-            start = densityTokens.horizontalMargin,
-            end = densityTokens.horizontalMargin,
-            top = 4.dp,
+            start = homeHorizontalInset,
+            end = homeHorizontalInset,
+            top = homeTopInset,
             bottom = bottomClearance
         ),
-        verticalArrangement = Arrangement.spacedBy(densityTokens.listSpacing)
+        verticalArrangement = Arrangement.spacedBy(homeSectionGap)
     ) {
             item(key = "classic_home_top_widgets") {
                 UniversalWidgetBoardSection(
@@ -1106,7 +1130,7 @@ fun HomeScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Outlined.Check,
-                                                        contentDescription = "Complete ${task.name}",
+                                                        contentDescription = stringResource(R.string.a11y_complete_task, task.name),
                                                         tint = if (isDone) Color.White else colors.textTertiary,
                                                         modifier = Modifier.size(14.dp)
                                                     )
@@ -1173,7 +1197,7 @@ fun HomeScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Outlined.Timer,
-                                                            contentDescription = "Focus on ${taskEntity.title}",
+                                                            contentDescription = stringResource(R.string.a11y_focus_task, taskEntity.title),
                                                             tint = colors.accent,
                                                             modifier = Modifier.size(16.dp)
                                                         )
@@ -1193,7 +1217,7 @@ fun HomeScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Outlined.Check,
-                                                        contentDescription = "Complete ${taskEntity.title}",
+                                                        contentDescription = stringResource(R.string.a11y_complete_task, taskEntity.title),
                                                         tint = if (isDone) Color.White else colors.textTertiary,
                                                         modifier = Modifier.size(14.dp)
                                                     )
@@ -1501,7 +1525,7 @@ fun HomeScreen(
                                                         ) {
                                                             Icon(
                                                                 imageVector = Icons.Outlined.Check,
-                                                                contentDescription = "Complete ${task.name}",
+                                                                contentDescription = stringResource(R.string.a11y_complete_task, task.name),
                                                                 tint = colors.textTertiary,
                                                                 modifier = Modifier.size(14.dp)
                                                             )
@@ -1597,7 +1621,7 @@ fun HomeScreen(
                                                             ) {
                                                                 Icon(
                                                                     imageVector = Icons.Outlined.Check,
-                                                                    contentDescription = "Undo ${task.name}",
+                                                                    contentDescription = stringResource(R.string.a11y_undo_task, task.name),
                                                                     tint = Color.White,
                                                                     modifier = Modifier.size(14.dp)
                                                                 )

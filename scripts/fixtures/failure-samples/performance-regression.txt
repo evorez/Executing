@@ -1,0 +1,6 @@
+# PROVENANCE: synthesized from the documented Macrobenchmark / FrameTiming output format. NOT
+# captured from a run here (needs a device): this repo has no baseline-prof.txt and no emulator.
+JankReporter: frameDurationCpuMs P50 8.4, P90 32.1, P95 48.7, P99 92.3
+Frame drop: 14 dropped frames out of 240, jank 5.8%
+Allocation growth: 12.4 MB over 30s scroll on focus list
+Benchmark result: focusListScroll_frameTimingBenchmark FAILED (budget P90 <= 16ms)

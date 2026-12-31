@@ -1,0 +1,11 @@
+# PROVENANCE: captured from a real run in this repository on 2026-12-24 (not synthesized).
+# COMMAND: python3 scripts/res_ref_check.py --root /tmp/sample-tree
+
+## R reference check
+- resources indexed: color 0, drawable 0, font 0, layout 0, plurals 0, raw 0, string 2
+- 1 unresolved reference(s)
+  - R.string.a11y_clsoe — in/evorez/executing/Fixture.kt:12
+
+FAIL — a reference points at a resource that does not exist
+
+exit 1

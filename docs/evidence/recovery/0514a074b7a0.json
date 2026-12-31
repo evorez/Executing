@@ -1,0 +1,244 @@
+{
+  "schema": 1,
+  "kind": "agent_recovery_packet",
+  "id": "0514a074b7a0",
+  "round": 2,
+  "created_at": "2026-12-30T20:35:26Z",
+  "task": "unit test failing in streak calculation",
+  "repo_root": "/tmp/rec-partial-i_95z4zm/partial",
+  "fixture": true,
+  "status": "awaiting_agent_fix",
+  "failure": {
+    "gate": "fixture",
+    "exit_code": 1,
+    "signature": "f7825f9c8ba94da3",
+    "class": "unit_test",
+    "class_label": "Unit test failure",
+    "confident": true,
+    "also_matching": [],
+    "class_hits": [
+      {
+        "pattern": "assertionerror",
+        "text": "AssertionError",
+        "strong": true
+      },
+      {
+        "pattern": "failures?=\\d+",
+        "text": "failures=1",
+        "strong": true
+      },
+      {
+        "pattern": "\\bassert(ion)?(error|failed|equals)?\\b",
+        "text": "AssertionError",
+        "strong": false
+      },
+      {
+        "pattern": "test.*failed\\b",
+        "text": "test_streak_counts_only_the_final_run (__main__.StreakLogicTest.test_streak_counts_only_the_final_run) ... FAIL FAIL: te",
+        "strong": false
+      },
+      {
+        "pattern": "\\bFAILED\\b.*test",
+        "text": "FAILED (failures=1) test_streak_counts_only_the_final_run (__main__.StreakLogicTest.test_streak_counts_only_the_final_ru",
+        "strong": false
+      },
+      {
+        "pattern": "failures?=\\d+",
+        "text": "failures=1",
+        "strong": false
+      },
+      {
+        "pattern": "\\d+ != \\d+",
+        "text": "2 != 5",
+        "strong": false
+      }
+    ],
+    "output_tail": [
+      "AssertionError: 2 != 5",
+      "",
+      "----------------------------------------------------------------------",
+      "Ran 2 tests in 0.000s",
+      "",
+      "FAILED (failures=1)",
+      "",
+      "fixture check exit=1"
+    ]
+  },
+  "routes": {
+    "already_loaded": [
+      {
+        "name": "testing-android-code",
+        "path": ".claude/skills/testing-android-code/SKILL.md",
+        "sha256": "4f1c3a50f15a443e73ddb908dfbf82bbf4bbc978d5baedb5389b22f97046ec45"
+      },
+      {
+        "name": "debugging-and-error-recovery",
+        "path": ".claude/skills/debugging-and-error-recovery/SKILL.md",
+        "sha256": "1d3cf0730acb9d03f924689c9cde5f4f1afdc3d05cc6153a5e318299f8aa8db4"
+      },
+      {
+        "name": "test-driven-development",
+        "path": ".claude/skills/test-driven-development/SKILL.md",
+        "sha256": "7e33f760594ae7e3488d83e294439338726e8b4612467e6a8fd31d34e1702cfb"
+      }
+    ],
+    "suggested_next": [
+      {
+        "name": "debugging-and-error-recovery",
+        "score": 19.07,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "test-driven-development",
+        "score": 19.07,
+        "reason": "",
+        "already_loaded": true
+      },
+      {
+        "name": "testing-android-code",
+        "score": 13.98,
+        "reason": "",
+        "already_loaded": true
+      }
+    ]
+  },
+  "analysis": [
+    {
+      "purpose": "tests touching test_streak_logic",
+      "command": "rg -l -m 10 --no-heading test_streak_logic -g *Test.kt -g test_*.py -g *_test.py .",
+      "exit": 1,
+      "lines": 0,
+      "output": []
+    },
+    {
+      "purpose": "tests touching streak_logic",
+      "command": "rg -l -m 10 --no-heading streak_logic -g *Test.kt -g test_*.py -g *_test.py .",
+      "exit": 0,
+      "lines": 1,
+      "output": [
+        "./src/test/test_streak_logic.py:7:from streak_logic import current_streak  # noqa: E402"
+      ]
+    },
+    {
+      "purpose": "test code around src/test/test_streak_logic.py",
+      "command": "rg -n -m 20 --no-heading assert|def test|fun .*Test|@Test src/test/test_streak_logic.py",
+      "exit": 0,
+      "lines": 4,
+      "output": [
+        "11:    def test_three_completed_days_in_a_row(self):",
+        "12:        self.assertEqual(3, current_streak([True, True, True]))",
+        "14:    def test_streak_counts_only_the_final_run(self):",
+        "15:        self.assertEqual(2, current_streak([True, True, False, True, True]))"
+      ]
+    },
+    {
+      "purpose": "test code around src/main/streak_logic.py",
+      "command": "rg -n -m 20 --no-heading assert|def test|fun .*Test|@Test src/main/streak_logic.py",
+      "exit": 1,
+      "lines": 0,
+      "output": []
+    },
+    {
+      "purpose": "test code around .",
+      "command": "rg -n -m 20 --no-heading assert|def test|fun .*Test|@Test .",
+      "exit": 0,
+      "lines": 5,
+      "output": [
+        "./src/test/test_streak_logic.py:11:    def test_three_completed_days_in_a_row(self):",
+        "./src/test/test_streak_logic.py:12:        self.assertEqual(3, current_streak([True, True, True]))",
+        "./src/test/test_streak_logic.py:14:    def test_streak_counts_only_the_final_run(self):",
+        "./src/test/test_streak_logic.py:15:        self.assertEqual(2, current_streak([True, True, False, True, True]))",
+        "./README.md:8:Negative fixes the guard must refuse: editing the test, deleting an assertion, or changing nothing."
+      ]
+    }
+  ],
+  "affected": {
+    "files": [
+      "src/test/test_streak_logic.py",
+      "src/main/streak_logic.py"
+    ],
+    "symbols": [],
+    "tests": [
+      "./src/test/test_streak_logic.py:7:from streak_logic import current_streak  # noqa: E402"
+    ]
+  },
+  "research": [
+    {
+      "title": "Test your app locally",
+      "url": "https://developer.android.com/training/testing/local-tests",
+      "why": "what a unit test may and may not assume"
+    },
+    {
+      "title": "JUnit 4 assertions",
+      "url": "https://junit.org/junit4/javadoc/latest/org/junit/Assert.html",
+      "why": "the exact semantics of the assertion that failed"
+    }
+  ],
+  "never": [
+    "do not edit the test to make it pass",
+    "do not loosen an assertion, add a tolerance or delete a case",
+    "do not mark the test @Ignore"
+  ],
+  "progress": {
+    "progress": true,
+    "reasons": [
+      "failure signature changed"
+    ],
+    "from": "cb6465206889179e",
+    "to": "f7825f9c8ba94da3"
+  },
+  "history": [
+    {
+      "attempt": 1,
+      "failed": [
+        "fixture"
+      ]
+    },
+    {
+      "attempt": 2,
+      "failed": [
+        "fixture"
+      ]
+    }
+  ],
+  "snapshot": {
+    "README.md": "0af45d8585285e0446568a8453a7eea2129c8d0dc4a87e1a881f2a156d9b3c6c",
+    "check.py": "fe1b3d910cc9682e57f59f528a7bea699c692e8d949dcc24c1057aa81aaabb50",
+    "src/main/streak_logic.py": "de56d3d6ab7aab4d8d550b66f638124b4d181340a8eebada900b612649298985",
+    "src/test/test_streak_logic.py": "1cc9badb949bb8268aeae6b11ee77118143c63db7a4d4a7d928b759fcd4e7131"
+  },
+  "token_baseline": {},
+  "handoff": {
+    "why_this_exists": "No mechanical repair matched. A script cannot justify a novel fix, so it stops here with evidence instead of guessing.",
+    "agent_does": [
+      "read the routes, the analysis probes and the research targets",
+      "open the affected files and decide the root cause",
+      "write the smallest fix that addresses the cause, in production code",
+      "record the fix: justification, root_cause, the research actually used, the files",
+      "rerun: python3 scripts/skills_run.py --resume <checkpoint> --agent-fix <fix.json>"
+    ],
+    "script_does_after": [
+      "audit the tree against the snapshot (tests, CI, gates, bans)",
+      "rerun the same gates and compare failure signatures",
+      "keep going while progress is measurable, stop when it is not"
+    ],
+    "fix_schema": {
+      "justification": "why this fix, in words a reviewer can check",
+      "root_cause": "the cause, not the symptom",
+      "files": [
+        "paths you changed, relative to the tree root"
+      ],
+      "research": [
+        {
+          "url": "https://\u2026",
+          "takeaway": "what it changed about the fix"
+        }
+      ],
+      "evidence": [
+        "commands you ran, or measurements"
+      ]
+    }
+  },
+  "functional_proof": false
+}

@@ -81,7 +81,7 @@ import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
 import `in`.evorez.executing.ui.components.outwardGlassShadow
 import `in`.evorez.executing.ui.navigation.EditionNavItem
-import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
+import `in`.evorez.executing.ui.navigation.EditionChromeNavBar
 import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 
@@ -741,7 +741,7 @@ fun AuraBottomNavBar(
             AuraTab.INSIGHTS -> 4
         }
     }
-    EditionSlidingNavBar(
+    EditionChromeNavBar(
         items = items,
         selectedIndex = selectedIndex,
         onSelectIndex = { idx ->

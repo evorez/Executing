@@ -173,6 +173,10 @@
     <string name="a11y_hide_daily_quotes">روزانہ کے اقوال چھپائیں</string>
     <string name="a11y_copy_saved_quote">محفوظ قول کاپی کریں</string>
     <string name="a11y_remove_saved_quote">محفوظ قول ہٹائیں</string>
+    <string name="ui_daily_quote_title">روزانہ کا اقتباس</string>
+    <string name="ui_quote_copied">اقتباس کاپی ہو گیا</string>
+    <string name="ui_saved_count">محفوظ (%1$d)</string>
+    <string name="ui_saved_quote_title">محفوظ اقتباس</string>
     <string name="a11y_remove_priority">ترجیح ہٹائیں</string>
     <string name="a11y_navigate_back">پیچھے جائیں</string>
     <string name="a11y_executing_logo">EXECUTING لوگو</string>
@@ -219,6 +223,9 @@
     <string name="a11y_widget_options">ویجٹ اختیارات</string>
     <string name="a11y_drag_to_resize">گھسیٹ کر سائز بدلیں</string>
     <string name="a11y_focus">فوکس</string>
+    <string name="a11y_complete_task">%1$s مکمل کریں</string>
+    <string name="a11y_focus_task">%1$s پر توجہ دیں</string>
+    <string name="a11y_undo_task">%1$s واپس کریں</string>
     <string name="a11y_add_widget_2">ویجٹ شامل کریں</string>
     <string name="a11y_redo">دوبارہ کریں</string>
     <string name="a11y_layout_options">لے آؤٹ اختیارات</string>

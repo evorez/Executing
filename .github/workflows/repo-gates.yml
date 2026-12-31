@@ -52,6 +52,12 @@ jobs:
             echo "$code" > "gate-logs/${name}.exit"
             if [ "$code" -ne 0 ]; then
               echo "::error title=Gate failed::$name (exit $code)"
+              # Surface the failing lines as annotations: job logs are not downloadable from every
+              # environment, annotations are.
+              grep -aE "FAIL|FAILED|Traceback|Error|assert" "gate-logs/${name}.log" | tail -8 | \
+                while IFS= read -r line; do
+                  echo "::error title=${name}::$(printf '%s' "$line" | tr -d '\r' | head -c 400)"
+                done
               failed="$failed $name"
             fi
             return 0
@@ -65,6 +71,16 @@ jobs:
           run_gate v41-audit   scripts/v41_verify.py
           run_gate widgets     scripts/widget_audit.py
           run_gate checkpoint  scripts/test_checkpoint.py
+          run_gate ui-debt     scripts/ui_audit.py
+          run_gate theme-int   scripts/theme_integrity.py
+          run_gate contrast    scripts/contrast_audit.py
+
+          # The pipeline proves itself: routing, the deterministic loop, the agent-assisted
+          # recovery loop, and the hook wiring. Pure Python, a few seconds each.
+          run_gate router      scripts/test_skills_route.py
+          run_gate pipeline    scripts/test_skills_run.py
+          run_gate recovery    scripts/test_agent_recovery.py
+          run_gate hook-wiring scripts/pipeline_hook_verify.py
 
           # Advisory: the deep audit walks the whole tree (~3 min) and reports findings
           # rather than policing a bar, so it never blocks the run.

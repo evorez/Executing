@@ -173,6 +173,10 @@
     <string name="a11y_hide_daily_quotes">Скрыть цитаты дня</string>
     <string name="a11y_copy_saved_quote">Скопировать сохранённую цитату</string>
     <string name="a11y_remove_saved_quote">Удалить сохранённую цитату</string>
+    <string name="ui_daily_quote_title">Цитата дня</string>
+    <string name="ui_quote_copied">Цитата скопирована</string>
+    <string name="ui_saved_count">Сохранено (%1$d)</string>
+    <string name="ui_saved_quote_title">Сохранённая цитата</string>
     <string name="a11y_remove_priority">Удалить приоритет</string>
     <string name="a11y_navigate_back">Назад</string>
     <string name="a11y_executing_logo">Логотип EXECUTING</string>
@@ -219,6 +223,9 @@
     <string name="a11y_widget_options">Параметры виджета</string>
     <string name="a11y_drag_to_resize">Перетащите для изменения размера</string>
     <string name="a11y_focus">Фокус</string>
+    <string name="a11y_complete_task">Выполнить: %1$s</string>
+    <string name="a11y_focus_task">Сосредоточиться на %1$s</string>
+    <string name="a11y_undo_task">Отменить: %1$s</string>
     <string name="a11y_add_widget_2">Добавить виджет</string>
     <string name="a11y_redo">Повторить</string>
     <string name="a11y_layout_options">Параметры раскладки</string>

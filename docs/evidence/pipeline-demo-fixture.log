@@ -1,0 +1,114 @@
++ python3 scripts/res_ref_check.py --root /tmp/broken-res-ref
+## R reference check
+- resources indexed: color 0, drawable 0, font 0, layout 0, plurals 0, raw 0, string 2
+- 1 unresolved reference(s)
+  - R.string.a11y_clsoe — in/evorez/executing/Fixture.kt:12
+
+FAIL — a reference points at a resource that does not exist
++ echo EXIT=1
+EXIT=1
++ set +x
+
+== production tree hash before: 4c08cf7285a44fd45d9848a5a10ed565ba3aaac23c20246a102988ec50e1cb85  -
++ python3 scripts/skills_run.py --task 'broken string resource reference in a composable' --paths /tmp/broken-res-ref/app/src/main/java/in/evorez/executing/Fixture.kt --repo-root /tmp/broken-res-ref --auto-repair --checkpoint docs/evidence/pipeline-demo-fixture.json
+[ROUTE    ] 3 skill(s) selected from 176 candidates
+             - compose-ui
+             - diagnosing-bugs
+             - debugging-and-error-recovery
+[LOAD     ] 3 SKILL.md file(s) read
+             - .claude/skills/compose-ui/SKILL.md  sha256=e1d56573ba5f  49 lines
+             - .claude/skills/diagnosing-bugs/SKILL.md  sha256=849198df88cd  138 lines
+             - .claude/skills/debugging-and-error-recovery/SKILL.md  sha256=1d3cf0730acb  302 lines
+[SKIP     ] gates without a --root parameter cannot run on a fixture: ['strings']
+[VERIFY   ] running ['res_refs'] against /tmp/broken-res-ref
+             - res_refs
+             res_refs     FAIL    exit=1
+[FAILURE  ] res_refs exited 1
+             signature: 1edda281bd9948eb
+             - ## R reference check
+             - - resources indexed: color 0, drawable 0, font 0, layout 0, plurals 0, raw 0, string 2
+             - - 1 unresolved reference(s)
+             -   - R.string.a11y_clsoe — in/evorez/executing/Fixture.kt:12
+             - 
+             - FAIL — a reference points at a resource that does not exist
+[REROUTE  ] failure routed again
+             - executing-design-system
+             - ui-ux-pro-max
+             - test-driven-development
+             - .claude/skills/executing-design-system/SKILL.md
+             - .claude/skills/ui-ux-pro-max/SKILL.md
+             - .claude/skills/test-driven-development/SKILL.md
+[CORRECT  ] 1 file change(s)
+             - app/src/main/java/in/evorez/executing/Fixture.kt: R.string.a11y_clsoe a11y_clsoe is not a resource; a11y_close is, and they are 0.90 similar
+[REVERIFY ] attempt 2
+             res_refs     PASS    exit=0
+[PASS     ] all 1 gate(s) green on attempt 2
+[DONE     ] status=recovered
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: docs/evidence/pipeline-demo-fixture.json
+status: recovered after 2 attempt(s)
++ echo EXIT=0
+EXIT=0
++ set +x
+
+== production tree hash after:  4c08cf7285a44fd45d9848a5a10ed565ba3aaac23c20246a102988ec50e1cb85  -
+== git status app/ (empty means nothing in app/ changed):
+== end
+
++ python3 scripts/res_ref_check.py --root /tmp/broken-res-ref
+## R reference check
+- resources indexed: color 0, drawable 0, font 0, layout 0, plurals 0, raw 0, string 2
+- 0 unresolved reference(s)
+
+PASS — every R.string/plurals/drawable/font/raw/color/layout reference resolves
++ echo EXIT=0
+EXIT=0
++ python3 scripts/test_skills_run.py
++ tail -4
+  ok   refusal says why
+
+----------------------------------------------------------------
+PASSED 37/37
++ echo EXIT=0
+EXIT=0
++ set +x
+
+### negative control: a defect with no known repair must escalate, not fake a fix
++ python3 scripts/skills_run.py --task 'missing drawable resource reference in a composable' --paths /tmp/unrepairable-drawable/app/src/main/java/in/evorez/executing/Fixture.kt --repo-root /tmp/unrepairable-drawable --auto-repair --checkpoint /tmp/unrepairable.json
+[ROUTE    ] 3 skill(s) selected from 176 candidates
+             - configuring-r8-for-compose
+             - auditing-compose-performance
+             - compose-expert
+[LOAD     ] 3 SKILL.md file(s) read
+             - .claude/skills/configuring-r8-for-compose/SKILL.md  sha256=acaa03dd441a  254 lines
+             - .claude/skills/auditing-compose-performance/SKILL.md  sha256=03283a601e87  294 lines
+             - .claude/skills/compose-expert/SKILL.md  sha256=b0c37f89eefa  360 lines
+[SKIP     ] gates without a --root parameter cannot run on a fixture: ['preflight']
+[VERIFY   ] running ['res_refs'] against /tmp/unrepairable-drawable
+             - res_refs
+             res_refs     FAIL    exit=1
+[FAILURE  ] res_refs exited 1
+             signature: b47fc3332ae90491
+             - ## R reference check
+             - - resources indexed: color 0, drawable 1, font 0, layout 0, plurals 0, raw 0, string 1
+             - - 1 unresolved reference(s)
+             -   - R.drawable.ic_missing — in/evorez/executing/Fixture.kt:5
+             - 
+             - FAIL — a reference points at a resource that does not exist
+[REROUTE  ] failure routed again
+             - executing-design-system
+             - ui-ux-pro-max
+             - test-driven-development
+             - .claude/skills/executing-design-system/SKILL.md
+             - .claude/skills/ui-ux-pro-max/SKILL.md
+             - .claude/skills/test-driven-development/SKILL.md
+[HALT     ] no known repair strategy matched this failure
+[DONE     ] status=needs_human
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: /tmp/unrepairable.json
+status: needs_human after 1 attempt(s)
++ echo EXIT=1
+EXIT=1
++ set +x

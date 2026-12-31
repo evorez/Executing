@@ -1,0 +1,6 @@
+# PROVENANCE: synthesized from well-known Compose runtime error messages. NOT captured from a run.
+java.lang.IllegalStateException: Vertically scrollable component was measured with an infinity maximum height constraints, which is disallowed. One of the common reasons is nesting layouts like LazyColumn and Column(Modifier.verticalScroll()).
+	at androidx.compose.foundation.lazy.LazyColumnKt.checkScrollableContainerConstraints(LazyColumn.kt:82)
+	at androidx.compose.foundation.lazy.LazyListMeasureKt.measureLazyList(LazyListMeasure.kt:171)
+	at androidx.compose.runtime.Recomposer.composeInitial(Recomposer.kt:1102)
+Caused by: recomposition loop detected while measuring FocusScreen

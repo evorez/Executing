@@ -1,0 +1,9 @@
+{
+  "note": "Static UI debt recorded at the time of writing. The gate fails on an increase, never on the existing numbers; lower them as the debt is paid.",
+  "counts": {
+    "UI001": 125,
+    "UI002": 760,
+    "UI003": 108,
+    "UI004": 0
+  }
+}

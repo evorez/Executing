@@ -18,6 +18,100 @@ the domain rules. How the pipeline binds here, without changing any of its steps
 | VERIFY | device-only checks are listed, never claimed as run |
 | decision loop | pushing is the owner's call — unverified stays ❌, not "probably fine" |
 
+## Mandatory pipeline — `.claude/skills/executing-pipeline/`
+
+Load **`executing-pipeline` first on any substantial task.** It is the twelve-step loop; the other
+175 skills are what it selects from. Three commands carry it, all dependency-free and deterministic:
+
+```bash
+python3 scripts/skills_route.py "<what you are about to do>" --paths <files you will touch>
+python3 scripts/skills_verify.py --all --ci        # runs the gates below, reports what each proves
+python3 scripts/skills_run.py --task "<do>" --paths <files> --checkpoint docs/evidence/<task>.json
+```
+
+`skills_run.py` executes the loop instead of describing it: route → load each `SKILL.md` (path,
+sha256, headings recorded) → run the gates those skills call for → on failure capture the text,
+re-route it, load the new skill, apply a **known-safe** repair, reverify. The checkpoint
+(`docs/evidence/<task>.json`) is machine-readable and holds status, loaded skills, every gate exit
+code, the failure signature, the corrections and the reverified result. Statuses: `passed`,
+`recovered`, `needs_human`, `loop_prevented`; a repeated failure signature stops the loop instead of
+retrying it. `--auto-repair` refuses to run against this repository — trials use
+`scripts/fixtures/*` copied to `/tmp`. Proof: `python3 scripts/test_skills_run.py`, and the two
+self-tests are gates themselves (`--gate router`, `--gate pipeline`).
+
+A `UserPromptSubmit` hook (`.claude/settings.json` → `scripts/pipeline_hook.py`) routes a new prompt
+before planning. `python3 scripts/pipeline_hook_verify.py` runs the configured command with the real
+payload and checks the route and the exit code; **activation inside a live harness is unverified** —
+no harness exists in this sandbox, and the script says so rather than claiming a fire. The live step
+is two commands: run the session with `PIPELINE_HOOK_TRACE=1`, then
+`python3 scripts/pipeline_hook_verify.py --expect-live` (exit 0 only once a `source: harness` fire is
+recorded in `docs/evidence/hook-activation.jsonl`).
+
+`bash scripts/recheck.sh` runs every gate, the three self-test suites and the hook wiring in one go.
+
+**Contrast is arithmetic, not opinion.** `python3 scripts/contrast_audit.py` reads every edition
+palette out of `AppearancePalette.kt` and checks the pairs that decide readability: the three text
+tiers on every surface they sit on (WCAG AA 4.5:1), `onAccent` on `accent`, `accent` on `surface`
+(3:1), the semantic colours as text, and surface-stack separation. Light and dark are treated
+differently on purpose — a raised card in dark mode must be measurably lighter than the card beneath
+it, while in light mode it stays white and takes depth from its shadow. `--write` records the current
+failure count; the gate fails only when it rises. Protected editions are reported, never gated.
+
+**Lumina and Mochi are frozen.** `python3 scripts/theme_integrity.py` fingerprints their owned screens,
+their palette builders and every shared line that names them, and fails the `theme` gate on drift; the
+only way past it is `--reaffirm "<reason>"`, which records the reason in
+`docs/theme-integrity-baseline.json`. The same run measures whether the eligible editions still differ
+on independent design dimensions (colour, alpha, radii, motion, nav container, owned screens,
+geometry) and fails if the weakest pair collapses below the recorded floor. See
+`docs/edition-design-matrix.md`.
+
+**UI debt is measured, not guessed.** `python3 scripts/ui_audit.py` counts four things the compiler
+cannot see — hardcoded English copy, raw `Color(0x…)` in chrome, interactive icon buttons under the
+48dp touch target, and gradients fading to `Color.Transparent` — against
+`docs/ui-audit-baseline.json`. The gate fails only when a count rises; pay the debt down with
+`--write`. It never sees rendering: **no screenshot, no visual claim**.
+
+### Agent-assisted recovery — `scripts/recovery.py`
+
+Two mechanical repairs exist (one-typo resource reference, undefined string). Everything else now
+ends at `agent_recovery` (exit 3) with a packet, not at `needs_human`:
+
+```bash
+python3 scripts/skills_run.py --resume docs/evidence/<task>.json --agent-fix fix.json
+```
+
+The packet holds the failure class, the real failing output, the skills already loaded and the ones
+the failure routes to, the analysis commands that ran with their exit codes, the files and symbols
+they touched, the official docs for that class, and what that class forbids. `fix.json` records
+`justification`, `root_cause`, `files`, `research`, `evidence` **and the edit is audited against a
+sha256 snapshot before verification**: a changed test, `.github/` file or gate script, an undeclared
+change, a deletion, or a banned token (`fallbackToDestructiveMigration`, `@Ignore`, `@Suppress(`,
+`continue-on-error: true`) is `refused_unsafe_fix` (exit 2) and the gates do not run.
+
+Nine classes: `kotlin_compile`, `gradle_dependency`, `compose_ui`, `lifecycle_crash`, `unit_test`,
+`resource`, `db_migration`, `performance`, `ci`. Two are proven end-to-end on fixtures
+(`unit_test`, `db_migration`); the other seven are classification + probes only, because this sandbox
+cannot compile Kotlin, resolve Gradle, run Room or drive a browser. The loop continues only while progress is measurable
+(new signature, fewer failures); the same signature after a fix is `exhausted`, not a retry. Tests:
+`python3 scripts/test_agent_recovery.py`. Evidence: `docs/evidence/agent-recovery-demo.log`.
+
+```
+Understand → Analyse → Inspect → Select skills → Read skills → Research (only if the repo cannot
+answer) → Re-evaluate → Implement → Test → Verify
+   ✅ → regression check → evidence (path:line) → complete
+   ❌ → diagnose → question the assumption → re-route with the error text → research → re-implement
+       → reverify
+```
+
+- **Read the routed SKILL.md files before writing code.** A route is advice; the skill is the rule.
+- **Compilation is not functional success.** `skills_verify.py` proves consistency, never behaviour.
+  Say which of JVM tests / emulator / device actually ran, and leave the rest unproven by name.
+- **Failure re-routes, it does not retry.** `python3 scripts/skills_route.py "<the error text>"`, or
+  let `skills_run.py` do it and read `loop_guard` in the checkpoint.
+- **No fabricated evidence.** No exit code you did not see, no ✅ without a resolving `path:line`.
+- The router's inventory test (`python3 scripts/test_skills_route.py`) fails on drift between
+  `.claude/skills/README.md` and the 176 skills on disk. Keep both true.
+
 ## Commands
 
 ```bash
@@ -85,6 +179,7 @@ Only load what the task needs (Anthropic progressive disclosure). Paths are `.cl
 
 | Task | Skills to load first |
 |---|---|
+| Any substantial task | `executing-pipeline` first, then the rows below |
 | Plan / spec a roadmap item | `to-spec` → `planning-and-task-breakdown` → `to-tickets` → `sharpen` |
 | Write or change Kotlin/Compose | `android-viewmodel` · `compose-component-design` · `compose-state-and-effects` · `kotlin-control-flow` |
 | Screen layout or motion | `mobile-android-design` · `android-design-guidelines` · `compose-animations` · `animate` |

@@ -1,0 +1,14 @@
+# PROVENANCE: synthesized from the documented Gradle resolution error format. NOT captured from a
+# run in this repo (no Gradle distribution or JDK here). Format sample only.
+> Task :app:checkDebugAarMetadata FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Could not resolve all files for configuration ':app:debugRuntimeClasspath'.
+> Could not find androidx.compose.material3:material3:1.9.9.
+  Searched in the following locations:
+    - https://dl.google.com/dl/android/maven2/androidx/compose/material3/material3/1.9.9/material3-1.9.9.pom
+  Required by:
+      project :app
+> No matching variant of androidx.room:room-runtime:9.9.9 was found.

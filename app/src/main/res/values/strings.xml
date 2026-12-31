@@ -48,6 +48,10 @@
     <string name="a11y_hide_daily_quotes">Hide daily quotes</string>
     <string name="a11y_copy_saved_quote">Copy saved quote</string>
     <string name="a11y_remove_saved_quote">Remove saved quote</string>
+    <string name="ui_daily_quote_title">Daily quote</string>
+    <string name="ui_quote_copied">Quote copied</string>
+    <string name="ui_saved_count">Saved (%1$d)</string>
+    <string name="ui_saved_quote_title">Saved quote</string>
     <string name="a11y_close">Close</string>
     <string name="a11y_remove_priority">Remove priority</string>
     <string name="a11y_add">Add</string>
@@ -101,6 +105,9 @@
     <string name="a11y_widget_options">Widget options</string>
     <string name="a11y_drag_to_resize">Drag to resize</string>
     <string name="a11y_focus">Focus</string>
+    <string name="a11y_complete_task">Complete %1$s</string>
+    <string name="a11y_focus_task">Focus on %1$s</string>
+    <string name="a11y_undo_task">Undo %1$s</string>
     <string name="a11y_discipline">Discipline</string>
     <string name="a11y_add_widget_2">Add Widget</string>
     <string name="a11y_undo">Undo</string>

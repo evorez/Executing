@@ -1,0 +1,6 @@
+# PROVENANCE: synthesized from the documented Room integrity error text. NOT captured from a run
+# (no emulator or JDK here). Format sample only.
+java.lang.IllegalStateException: Room cannot verify the data integrity. Looks like you've changed schema but forgot to update the version number. You can simply fix this by increasing the version number.
+	at androidx.room.RoomOpenHelper.onOpen(RoomOpenHelper.kt:118)
+Caused by: java.lang.IllegalStateException: Migration didn't properly handle: tasks(in.evorez.executing.data.db.TaskEntity).
+     Expected identity hash: 8f2c1d0e1a, found: 3b7d9c2f11

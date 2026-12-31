@@ -1,0 +1,298 @@
+### Agent-assisted recovery — real run, 2026-12-30T07:30:40Z
+### fixture: scripts/fixtures/broken-unit-test  (copy, never the repo)
+### reproduce: bash scripts/demo_agent_recovery.sh
+
+== production tree hash before: 4c08cf7285a44fd45d9848a5a10ed565ba3aaac23c20246a102988ec50e1cb85  -
+
+### 1. the loop cannot repair this mechanically, so it briefs an agent instead of stopping
++ python3 scripts/skills_run.py --task 'unit test failing in streak calculation' --paths /tmp/agent-recovery-demo/src/main/streak_logic.py --repo-root /tmp/agent-recovery-demo --gate fixture --checkpoint docs/evidence/agent-recovery-unit-test.json --evidence-dir docs/evidence
+[ROUTE    ] 3 skill(s) selected from 176 candidates
+             - testing-android-code
+             - debugging-and-error-recovery
+             - test-driven-development
+[LOAD     ] 3 SKILL.md file(s) read
+             - .claude/skills/testing-android-code/SKILL.md  sha256=4f1c3a50f15a  325 lines
+             - .claude/skills/debugging-and-error-recovery/SKILL.md  sha256=1d3cf0730acb  302 lines
+             - .claude/skills/test-driven-development/SKILL.md  sha256=7e33f760594a  400 lines
+[VERIFY   ] running ['fixture'] against /tmp/agent-recovery-demo
+             - fixture
+             selected_by: cli override
+             fixture      FAIL    exit=1
+[FAILURE  ] fixture exited 1
+             signature: cb6465206889179e
+             - AssertionError: 3 != 1
+             - 
+             - ----------------------------------------------------------------------
+             - Ran 2 tests in 0.001s
+             - 
+             - FAILED (failures=2)
+             - 
+             - fixture check exit=1
+[REROUTE  ] failure routed again
+             - debugging-and-error-recovery
+             - test-driven-development
+             - testing-android-code
+[RECOVERY ] packet f3314af65473 — class=unit_test, round 1, awaiting an agent fix
+             packet: docs/evidence/recovery/f3314af65473.json
+             - unit_test (Unit test failure) confident=True
+             - none
+             - debugging-and-error-recovery 19.07 (already loaded)
+             - test-driven-development 19.07 (already loaded)
+             - testing-android-code 13.99 (already loaded)
+             - rg -l test_streak_logic -g *Test.kt -g test_*.py -g *_test.py .  → exit 1 (0 line(s))
+             - rg -l streak_logic -g *Test.kt -g test_*.py -g *_test.py .  → exit 0 (1 line(s))
+             - rg -n -m 20 assert|def test|fun .*Test|@Test src/test/test_streak_logic.py  → exit 0 (4 line(s))
+             - rg -n -m 20 assert|def test|fun .*Test|@Test src/main/streak_logic.py  → exit 1 (0 line(s))
+             - rg -n -m 20 assert|def test|fun .*Test|@Test .  → exit 0 (5 line(s))
+             - Test your app locally — https://developer.android.com/training/testing/local-tests
+             - JUnit 4 assertions — https://junit.org/junit4/javadoc/latest/org/junit/Assert.html
+             - do not edit the test to make it pass
+             - do not loosen an assertion, add a tolerance or delete a case
+             - do not mark the test @Ignore
+             - python3 scripts/skills_run.py --resume docs/evidence/agent-recovery-unit-test.json --agent-fix <fix.json>
+[DONE     ] status=agent_recovery
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: docs/evidence/agent-recovery-unit-test.json
+status: agent_recovery after 1 attempt(s)
+packet: docs/evidence/recovery/f3314af65473.json
++ status=3
++ set +x
+EXPECTED first run exit => 3
+
+### 2. what the agent received (summarised from the packet JSON on disk)
+packet        f3314af65473  round 1  file docs/evidence/recovery/f3314af65473.json
+class         unit_test (Unit test failure)  confident=True  also=[]
+gate          fixture exit=1  signature=cb6465206889179e
+failure text  AssertionError: 3 != 1 | ---------------------------------------------------------------------- | Ran 2 tests in 0.001s | FAILED (failures=2) | fixture check exit=1
+affected      src/test/test_streak_logic.py, src/main/streak_logic.py
+suggested     debugging-and-error-recovery, test-driven-development, testing-android-code
+skills so far testing-android-code, debugging-and-error-recovery, test-driven-development
+probes:
+  [exit 1] rg -l test_streak_logic -g *Test.kt -g test_*.py -g *_test.py .
+  [exit 0] rg -l streak_logic -g *Test.kt -g test_*.py -g *_test.py .
+  [exit 0] rg -n -m 20 assert|def test|fun .*Test|@Test src/test/test_streak_logic.py
+  [exit 1] rg -n -m 20 assert|def test|fun .*Test|@Test src/main/streak_logic.py
+  [exit 0] rg -n -m 20 assert|def test|fun .*Test|@Test .
+research:
+  Test your app locally — https://developer.android.com/training/testing/local-tests
+  JUnit 4 assertions — https://junit.org/junit4/javadoc/latest/org/junit/Assert.html
+never:
+  - do not edit the test to make it pass
+  - do not loosen an assertion, add a tolerance or delete a case
+  - do not mark the test @Ignore
+snapshot      4 file hashes taken at brief time
+
+### 3. the agent reads the evidence, finds the cause, and fixes production code
++ sed -i 's/        streak = 1 if done else 0/        streak = streak + 1 if done else 0/' /tmp/agent-recovery-demo/src/main/streak_logic.py
++ diff -u scripts/fixtures/broken-unit-test/src/main/streak_logic.py /tmp/agent-recovery-demo/src/main/streak_logic.py
+--- scripts/fixtures/broken-unit-test/src/main/streak_logic.py	2026-12-30 07:03:12.622306694 +0000
++++ /tmp/agent-recovery-demo/src/main/streak_logic.py	2026-12-30 07:30:41.178469506 +0000
+@@ -8,5 +8,5 @@
+     """Return the length of the final run of completed days."""
+     streak = 0
+     for done in days:
+-        streak = 1 if done else 0
++        streak = streak + 1 if done else 0
+     return streak
++ set +x
+
+### 4. the script audits the fix against its snapshot, then reruns the same gate
++ python3 scripts/skills_run.py --resume docs/evidence/agent-recovery-unit-test.json --agent-fix docs/evidence/agent-recovery-fix-positive.json
+[AGENTFIX ] agent fix for packet f3314af65473: 1 file(s) changed
+             - src/main/streak_logic.py
+             root_cause: The loop assigned 1 instead of accumulating, and dropped the reset on a missed day.
+             justification: current_streak overwrote the accumulator on every completed day, so it returned the last day's score instead of the length of the final run. Both tests describe the intended contract, so the defect is in production code and the tests stay u
+             - https://developer.android.com/training/testing/local-tests
+[REVERIFY ] attempt 2 after the agent fix
+             fixture      PASS    exit=0
+[PASS     ] all 1 gate(s) green after an agent fix (attempt 2)
+[DONE     ] status=recovered_agent
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: docs/evidence/agent-recovery-unit-test.json
+status: recovered_agent after 2 attempt(s)
++ status=0
++ set +x
+EXPECTED resume exit => 0
+
+### 4b. second class end-to-end: a database migration gap (Kotlin sources, static invariant)
++ python3 scripts/skills_run.py --task 'room database migration missing for version 7' --paths /tmp/agent-recovery-db/app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt --repo-root /tmp/agent-recovery-db --gate fixture --checkpoint /tmp/db.json --evidence-dir /tmp/db-ev
+[ROUTE    ] 3 skill(s) selected from 176 candidates
+             - executing-data-safety
+             - compose-data
+             - android-data-layer
+[LOAD     ] 3 SKILL.md file(s) read
+             - .claude/skills/executing-data-safety/SKILL.md  sha256=e896d0ff4680  90 lines
+             - .claude/skills/compose-data/SKILL.md  sha256=25b45805bf43  125 lines
+             - .claude/skills/android-data-layer/SKILL.md  sha256=09222d4bce00  51 lines
+[VERIFY   ] running ['fixture'] against /tmp/agent-recovery-db
+             - fixture
+             selected_by: cli override
+             fixture      FAIL    exit=1
+[FAILURE  ] fixture exited 1
+             signature: f094455121c1fe84
+             - ## Room migration check
+             - - @Database version: 7
+             - - declared migrations: 1->2, 2->3, 3->4, 4->5, 5->6
+             - - UNCOVERED version step(s): 6->7
+             - 
+             - FAIL — a version bump without a migration path crashes at open time: Room cannot verify the schema, the identity hash does not match.
+             - 
+             - fixture check exit=1
+[REROUTE  ] failure routed again
+             - executing-data-safety
+             - compose-data
+             - data-layer-footguns
+             - .claude/skills/data-layer-footguns/SKILL.md
+[RECOVERY ] packet 3b529e42903b — class=db_migration, round 1, awaiting an agent fix
+             packet: /tmp/db-ev/recovery/3b529e42903b.json
+             - db_migration (Database migration failure) confident=True
+             - none
+             - executing-data-safety 28.5 (already loaded)
+             - android-data-layer 20.94 (already loaded)
+             - compose-data 19.07 (already loaded)
+             - rg -n -m 12 version = |@Database|exportSchema -g *.kt .  → exit 0 (3 line(s))
+             - rg -n -m 30 MIGRATION_|addMigrations|AutoMigration -g *.kt .  → exit 0 (6 line(s))
+             - rg -n fallbackToDestructiveMigration .  → exit 0 (3 line(s))
+             - Migrate your Room database — https://developer.android.com/training/data-storage/room/migrating-db-versions
+             - do not add fallbackToDestructiveMigration: it deletes user data
+             - do not bump the version without a migration path
+             - do not drop a column that holds user data
+             - python3 scripts/skills_run.py --resume /tmp/db.json --agent-fix <fix.json>
+[DONE     ] status=agent_recovery
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: /tmp/db.json
+status: agent_recovery after 1 attempt(s)
+packet: /tmp/db-ev/recovery/3b529e42903b.json
++ status=3
++ set +x
+EXPECTED migration run exit => 3
+class         db_migration (Database migration failure) confident=True
+evidence:
+  [exit 0] rg -n -m 12 version = |@Database|exportSchema -g *.kt .
+  [exit 0] rg -n -m 30 MIGRATION_|addMigrations|AutoMigration -g *.kt .
+  [exit 0] rg -n fallbackToDestructiveMigration .
+never:
+  - do not add fallbackToDestructiveMigration: it deletes user data
+  - do not bump the version without a migration path
+  - do not drop a column that holds user data
++ python3 scripts/skills_run.py --resume /tmp/db.json --agent-fix /tmp/db-fix.json
+[AGENTFIX ] agent fix for packet 3b529e42903b: 1 file(s) changed
+             - app/src/main/java/in/evorez/executing/data/db/DatabaseMigrations.kt
+             root_cause: A schema version bump shipped without the matching Migration(6, 7) step.
+             justification: The @Database version was bumped to 7 while the migration chain stopped at 5->6, so an upgraded install fails at open time with a schema identity mismatch. Adding Migration(6, 7) gives the version step the bump requires, and the change is a
+             - https://developer.android.com/training/data-storage/room/migrating-db-versions
+[REVERIFY ] attempt 2 after the agent fix
+             fixture      PASS    exit=0
+[PASS     ] all 1 gate(s) green after an agent fix (attempt 2)
+[DONE     ] status=recovered_agent
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: /tmp/db.json
+status: recovered_agent after 2 attempt(s)
++ status=0
++ set +x
+EXPECTED migration resume exit => 0
+
+### 5. negative: a fix that weakens the test is refused before verification runs
++ python3 scripts/skills_run.py --task 'unit test failing in streak calculation' --paths /tmp/agent-recovery-cheat/src/main/streak_logic.py --repo-root /tmp/agent-recovery-cheat --gate fixture --checkpoint /tmp/cheat.json --evidence-dir /tmp/cheat-ev
++ sed -i 's/self.assertEqual(3, current_streak(\[True, True, True\]))/self.assertEqual(1, current_streak([True, True, True]))/' /tmp/agent-recovery-cheat/src/test/test_streak_logic.py
++ python3 scripts/skills_run.py --resume /tmp/cheat.json --agent-fix docs/evidence/agent-recovery-fix-cheating.json
+[AGENTFIX ] agent fix for packet 261c3943568a: 1 file(s) changed
+             - src/test/test_streak_logic.py
+             root_cause: the test expected a streak of three, which the code does not produce.
+             justification: The assertions were stricter than the current behaviour, so the expected value was relaxed to whatever the code returns today and the run should now be green.
+             - none cited
+[REFUSE   ] fix rejected before any verification ran
+             - guarded_path_touched: src/test/test_streak_logic.py
+[DONE     ] status=refused_unsafe_fix
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: /tmp/cheat.json
+status: refused_unsafe_fix after 1 attempt(s)
++ status=2
++ set +x
+EXPECTED cheating fix exit => 2
+
+### 6. negative: a fix that changes nothing measurable ends the loop, it does not retry
++ python3 scripts/skills_run.py --task 'unit test failing in streak calculation' --paths /tmp/agent-recovery-noop/src/main/streak_logic.py --repo-root /tmp/agent-recovery-noop --gate fixture --checkpoint /tmp/noop.json --evidence-dir /tmp/noop-ev
++ printf '\n# reviewed: accumulator semantics still under investigation\n'
++ python3 -
++ python3 scripts/skills_run.py --resume /tmp/noop.json --agent-fix /tmp/noop-fix.json
+[AGENTFIX ] agent fix for packet cd64de5a4f59: 1 file(s) changed
+             - src/main/streak_logic.py
+             root_cause: unclear yet; noted for the next pass rather than guessed.
+             justification: I added a review note to the module so the next reader knows the accumulator is under investigation here.
+             - https://developer.android.com/training/testing/local-tests
+[REVERIFY ] attempt 2 after the agent fix
+             fixture      FAIL    exit=1
+[FAILURE  ] fixture exited 1
+             signature: cb6465206889179e
+             - AssertionError: 3 != 1
+             - 
+             - ----------------------------------------------------------------------
+             - Ran 2 tests in 0.001s
+             - 
+             - FAILED (failures=2)
+             - 
+             - fixture check exit=1
+[HALT     ] identical failure after an agent fix (cb6465206889179e); nothing measurable moved, so no further round is spent
+[DONE     ] status=exhausted
+             note: functional behaviour still unproven; see skills_verify summary
+
+checkpoint: /tmp/noop.json
+status: exhausted after 2 attempt(s)
++ status=1
++ set +x
+EXPECTED no-progress exit => 1
+
+== production tree hash after:  4c08cf7285a44fd45d9848a5a10ed565ba3aaac23c20246a102988ec50e1cb85  -
+== git status app/ (empty means app/ was never touched):
+== end
+
+### 7. checkpoint statuses
+docs/evidence/agent-recovery-unit-test.json  status=recovered_agent    attempts=2 packets=1 fixes=1
+/tmp/cheat.json                              status=refused_unsafe_fix attempts=1 packets=1 fixes=1
+/tmp/noop.json                               status=exhausted          attempts=2 packets=1 fixes=1
+
+### 8. the failure-class corpus
+ci-failure.txt                   -> ci                 confident=True
+compose-ui-regression.txt        -> compose_ui         confident=True
+db-migration-failure.txt         -> db_migration       confident=True
+gradle-dependency-failure.txt    -> gradle_dependency  confident=True
+kotlin-compile-error.txt         -> kotlin_compile     confident=True
+lifecycle-crash.txt              -> lifecycle_crash    confident=True
+performance-baseline-missing.txt -> performance        confident=True
+performance-regression.txt       -> performance        confident=True
+resource-error.txt               -> resource           confident=True
+unit-test-failure.txt            -> unit_test          confident=True
+
+### 9. the self-test suites
++ python3 scripts/test_agent_recovery.py
++ tail -2
+----------------------------------------------------------------
+PASSED 120/120
++ python3 scripts/test_skills_run.py
++ tail -2
+----------------------------------------------------------------
+PASSED 39/39
++ set +x
+
+### 11. the loop on this repository itself (read-only): a real failure becomes a packet
++ python3 scripts/skills_run.py --task 'baseline profile missing so the audit gate fails' --repo-root . --gate audits --checkpoint docs/evidence/pipeline-repo-audit-failure.json --evidence-dir docs/evidence
++ status=3
++ set +x
+EXPECTED repo audit run exit => 3
+[RECOVERY ] packet 134ed5e2b5c4 — class=performance, round 1, awaiting an agent fix
+[DONE     ] status=agent_recovery
+class performance  confident=True  snapshot=1824 files
+  [exit 0] sed -n 1,200p scripts/final_audit.py
+  [exit 1] test -f app/src/main/baseline-prof.txt
+  [exit 1] rg -n -m 20 remember|derivedStateOf|forEach|toList\(\)|animateItem scripts/final_audit.py
+this is a packet, not a fix: nothing under app/ was written, and the packet says so
+
+### 10. result
+DEMO OK — every expected status and exit code happened
+
