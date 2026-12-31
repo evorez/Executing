@@ -99,10 +99,28 @@ jobs:
         run: |
           set -o pipefail
           export ROBOLECTRIC_DEPENDENCY_DIR="$HOME/.robolectric-deps"
+          set +e
           gradle :app:testDebugUnitTest \
             --tests "in.evorez.executing.preview.*" \
             -PpreviewOutputDir="$GITHUB_WORKSPACE/preview-out" \
-            --no-daemon --max-workers=2 --console=plain 2>&1 | tee preview_render.log
+            --no-daemon --max-workers=2 --console=plain > preview_render.log 2>&1
+          CODE=$?
+          cat preview_render.log
+          if [ "$CODE" -ne 0 ]; then
+            # Surface the failure where it is readable without log access: annotations, the job
+            # summary and a small artifact. Truncated, but it carries the actual compiler message.
+            grep -E "^e: |error:|FAILED|Caused by|Exception" preview_render.log | head -60 > preview_failure.txt || true
+            while IFS= read -r line; do
+              echo "::error title=preview render failed::${line//$'\r'/}"
+            done < preview_failure.txt
+            {
+              echo "## Preview render failed"
+              echo '```'
+              head -200 preview_failure.txt
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$CODE"
 
       - name: Verify renders were produced
         run: |
@@ -158,14 +176,16 @@ jobs:
           cp preview-out/*.png preview-gallery/
 
       - name: Upload preview gallery artifact
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: executing-ui-previews-phase-${{ inputs.phase || '00' }}
           path: |
             preview-gallery/**
             preview_render.log
+            preview_failure.txt
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn
 
       # The design sandbox cannot reach GitHub artifact storage, so the renders are also committed
       # to the machine-owned `executing-previews` branch. That branch is output only: never merged,
