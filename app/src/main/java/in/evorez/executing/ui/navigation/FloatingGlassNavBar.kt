@@ -261,8 +261,12 @@ fun FloatingGlassNavBar(
     val innerPadPx = with(density) { BarHorizontalPaddingDp.dp.toPx() }
     val touchPadPx = with(density) { TabTouchInsetDp.dp.toPx() }
     val leanPx = with(density) { NavLensPhysics.JiggleLeanDp.dp.toPx() }
-    val rimStroke = remember(density) { Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round) }
-    val flatRingStroke = remember(density) { Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round) }
+    val rimStroke = remember(density) {
+        Stroke(width = with(density) { 1.dp.toPx() }, cap = StrokeCap.Round)
+    }
+    val flatRingStroke = remember(density) {
+        Stroke(width = with(density) { 1.dp.toPx() }, cap = StrokeCap.Round)
+    }
     val skewMatrix = remember { Matrix() }
 
     Box(

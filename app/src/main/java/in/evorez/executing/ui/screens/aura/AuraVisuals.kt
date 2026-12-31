@@ -39,6 +39,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
@@ -774,7 +776,6 @@ fun AuraBottomNavBar(
         hostedInExternalPill = useExternalGlassSurface,
         iconSize = 22.dp,
         labelFontSize = 11.5.sp,
-        showNavLabels = ExecutingTheme.settings.showNavLabels,
         onInteractionChanged = onInteractionChanged
     )
 }
