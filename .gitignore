@@ -70,3 +70,7 @@ tmp/
 # Python bytecode
 __pycache__/
 *.pyc
+
+# Phase 00 previews pulled back from the executing-previews branch for local viewing.
+# The published copies live on that branch; these are working files only.
+preview-gallery/

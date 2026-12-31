@@ -36,7 +36,7 @@ and it does **not** prove GPU blur, animation smoothness or device behaviour.
 | 18 | Execution Score and ranks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 19 | Screen transitions and micro-interactions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 20 | Remaining eligible screens/components | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 00 | Render harness + current-UI baseline | ✅ `RenderPreviewScreensTest` | ⬜ pending CI | ⬜ | ⬜ pending CI run | ⬜ | ⬜ | ⬜ |
+| 00 | Render harness + current-UI baseline | ✅ `b956e4a` | ✅ CI | ✅ 20 PNGs | ✅ run `53025446920` | ◐ 2 defects found | ⬜ | ⬜ |
 
 ## Colour and corner-radius work is explicitly not a phase
 
@@ -152,3 +152,28 @@ branch, or a release asset) for the owner to open it.
 **Baseline renders** are the first CI run of `preview-render.yml`: CLASSIC / VERTEX / NEON / AURA
 home in light and dark, plus empty and heavy datasets for each. MOCHI and LUMINA are frozen and are
 deliberately not rendered.
+
+### Phase 00 baseline — first inspection (2026-12-31)
+
+Renders published from run `53025446920` to the machine-owned `executing-previews` branch
+(`latest/` and `phase-00/`), 20 PNGs, 8.2 MB artifact. All four editable editions render and are
+visibly distinct — CLASSIC AMOLED list, VERTEX emerald instrument panel, NEON cyan-violet HUD,
+AURA alabaster cards. The harness is real: `View.draw` of a live `ComposeView`, no HTML, no
+image generation, no re-used file.
+
+Two defects found by inspecting the renders, which is the point of the phase:
+
+1. **NEON header overlap** — the `DAILY COMPLETE` label runs into the ring stroke at the left of
+   the NEON summary dial. Present on every NEON render. This is pre-existing UI, not harness
+   artefact, and is logged for the Phase 02 NEON rebuild.
+2. **Fixture states do not render distinctly** — `skipped` and `overdue` items look identical to
+   `pending`, because `EditionPreviewData.habits` carries only a `completed: Boolean`. The four
+   states the owner asked for are declared in `PreviewFixture` but two of them cannot reach the
+   screen until the preview model gains a state field. Recorded as a gap to close before the
+   Phase 02 comparison.
+
+Neither defect is fixed here: Phase 00 delivers the pipeline, and both belong to the screens the
+later phases rebuild.
+
+**Honest limit restated:** these are host-side renders. Blur, motion and device behaviour remain
+unproven and stay red in the Device verification column.
