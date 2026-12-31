@@ -129,6 +129,11 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all { test ->
+                // Phase 00 preview render pipeline: forward the gallery output dir to the forked
+                // test JVM so rendered PNGs land where the workflow collects them.
+                (project.findProperty("previewOutputDir") as? String)?.let { dir ->
+                    test.systemProperty("preview.output.dir", dir)
+                }
                 val roboDir = System.getenv("ROBOLECTRIC_DEPENDENCY_DIR")
                 if (!roboDir.isNullOrBlank() &&
                     file("$roboDir/android-all-instrumented-15-robolectric-12650502-i7.jar").exists()

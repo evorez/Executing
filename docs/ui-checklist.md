@@ -1,32 +1,42 @@
 # UI overhaul — numbered checklist
 
-Two columns of truth per phase. **Implemented** means the source is committed, compiles in CI and the
-blocking gates are green. **Visually verified** means someone looked at the rendered result on a device
-or emulator. These are never the same column, and this repo has no renderer in the agent sandbox, so
-the second column only ever moves with a human or a device run.
+Each phase carries seven separate columns of truth, and they never stand in for one another.
 
-| # | Phase | Implemented | Visually verified |
-|---|-------|-------------|-------------------|
-| 01 | Homepage structure (page grid per edition) | ✅ `cf6bb6d` | ⬜ |
-| 02 | Bottom navigation — Aura-exclusive Liquid Glass capsule (owner override) | ✅ `de4c4ca` | ⬜ |
-| 03 | In-screen tab rows and segmented controls (per edition) | ✅ `9372bcf` | ⬜ |
-| 04 | Settings group hierarchy | ✅ `32d0c26` | ⬜ |
-| 05 | Settings subpages (appearance, backup, privacy) | ⬜ | ⬜ |
-| 06 | Task and habit cards | ◐ geometry only `f3c2dd9` | ⬜ |
-| 07 | Buttons and action controls | ⬜ | ⬜ |
-| 08 | Switches (squash/press) | ⬜ | ⬜ |
-| 09 | Sliders and pill controls | ⬜ | ⬜ |
-| 10 | Checkboxes and radio buttons | ⬜ | ⬜ |
-| 11 | Popups and contextual menus | ⬜ | ⬜ |
-| 12 | Bottom sheets and dialogs | ⬜ | ⬜ |
-| 13 | Date and time pickers | ⬜ | ⬜ |
-| 14 | Calendar and planner | ⬜ | ⬜ |
-| 15 | Journal and notebooks | ⬜ | ⬜ |
-| 16 | Focus timer | ⬜ | ⬜ |
-| 17 | Statistics and insights | ⬜ | ⬜ |
-| 18 | Execution Score and ranks | ⬜ | ⬜ |
-| 19 | Screen transitions and micro-interactions | ⬜ | ⬜ |
-| 20 | Remaining eligible screens/components | ⬜ | ⬜ |
+- **Implementation** — the source is committed and the blocking gates are green.
+- **Compilation** — the Kotlin actually builds in CI.
+- **Functional testing** — behaviour tests pass for the same code.
+- **Rendered preview** — a PNG produced by the Phase 00 Compose render harness exists for the phase.
+- **Visual inspection** — a human looked at that render and passed it.
+- **Device verification** — checked on a real device/emulator (blur, motion, frame pacing).
+- **Owner acceptance** — the owner signed off on the look.
+
+Compilation, static gates and unit tests are never evidence for the last three columns. The render
+harness (Phase 00) produces host-side Compose renders; it proves layout, type, colour and hierarchy,
+and it does **not** prove GPU blur, animation smoothness or device behaviour.
+
+| # | Phase | Implementation | Compilation | Functional testing | Rendered preview | Visual inspection | Device verification | Owner acceptance |
+|---|-------|----------------|-------------|--------------------|------------------|-------------------|---------------------|------------------|
+| 01 | Homepage structure (page grid per edition) | ✅ `cf6bb6d` | ✅ CI | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 02 | Bottom navigation — Aura-exclusive Liquid Glass capsule (owner override) | ✅ `de4c4ca` | ✅ CI | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 03 | In-screen tab rows and segmented controls (per edition) | ✅ `9372bcf` | ✅ CI | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 04 | Settings group hierarchy | ✅ `32d0c26` | ✅ CI | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 05 | Settings subpages (appearance, backup, privacy) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 06 | Task and habit cards | ◐ geometry only `f3c2dd9` | ✅ CI | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 07 | Buttons and action controls | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 08 | Switches (squash/press) | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 09 | Sliders and pill controls | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 10 | Checkboxes and radio buttons | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 11 | Popups and contextual menus | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 12 | Bottom sheets and dialogs | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 13 | Date and time pickers | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 14 | Calendar and planner | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 15 | Journal and notebooks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 16 | Focus timer | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 17 | Statistics and insights | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 18 | Execution Score and ranks | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 19 | Screen transitions and micro-interactions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 20 | Remaining eligible screens/components | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 00 | Render harness + current-UI baseline | ✅ `RenderPreviewScreensTest` | ⬜ pending CI | ⬜ | ⬜ pending CI run | ⬜ | ⬜ | ⬜ |
 
 ## Colour and corner-radius work is explicitly not a phase
 
@@ -92,3 +102,53 @@ Verification: `bash scripts/recheck.sh` → RECHECK OK (13/14 gates, self-tests 
 `ui_audit.py` and `quality_bar.py` report no new debt.
 
 Visually verified: ⬜ — no renderer in the agent sandbox.
+
+## Phase 00 — render harness and current-UI baseline (2026-12-31)
+
+The rebuild needs real renders before any redesign can be judged, so Phase 00 builds that path
+rather than a screen.
+
+**What was measured in the agent sandbox**
+
+| Capability | Status |
+|---|---|
+| Local JDK / Gradle / Android SDK | ❌ absent (`java`, `gradle` not found) |
+| Local resolution of Maven Central + Google Maven | ❌ blocked (`repo1.maven.org`, `dl.google.com` unreachable) |
+| Robolectric 4.14.1 on the JVM test classpath | ✅ already a `testImplementation` |
+| `ui-test-junit4` for JVM tests | ❌ `androidTest` only — a JVM render cannot use `createComposeRule` |
+| Roborazzi / Paparazzi / AGP screenshot plugin | ❌ absent (also absent on `main`) |
+| CI emulator job (`connectedDebugAndroidTest`) | ⚠️ exists but `workflow_dispatch` + `build_target == 'qa'`; skipped on `main` |
+| Download CI artifacts into the sandbox | ❌ `gh run download` fails (`EOF` from blob storage) |
+| GitHub Pages for the gallery | ❌ not enabled on this repo |
+| `sudo` write to `/mnt/data` | ✅ (root-owned afterwards) |
+
+**What Phase 00 therefore ships**
+
+- `app/src/test/java/in/evorez/executing/preview/RenderPreviewScreensTest.kt` — a Robolectric
+  `@GraphicsMode(NATIVE)` JVM test that hosts the app's own `EditionHomePreview` in a real
+  `ComponentActivity` + `ComposeView`, lets Compose lay out, and rasterises the view tree through
+  `View.draw` into a PNG. It needs **no new dependency**: `ui-test-junit4` is not used, and
+  `@Config(sdk = [35])` matches the offline Android 15 Robolectric jar already cached in CI.
+- `app/src/test/java/in/evorez/executing/preview/PreviewFixture.kt` — the shared deterministic
+  fixtures (Morning Workout, Active Recall Session, Review Lecture Notes, Read Textbooks, Daily
+  Hydration, Complete Project, Evening Reflection; done/pending/skipped/overdue; standard / empty /
+  heavy sets). Test-only, so fixtures can never reach production data.
+- `scripts/build_preview_gallery.py` — builds a mobile-friendly `index.html` + `manifest.json` from
+  the rendered PNGs, with edition / appearance / dataset filters, fullscreen lightbox, and a header
+  that states commit, phase, render method and verification status.
+- `.github/workflows/preview-render.yml` — `workflow_dispatch`-able (and push-triggered on
+  `arena/**`) job that runs the render test and uploads `executing-ui-previews-phase-NN`.
+- `app/build.gradle.kts` — forwards `-PpreviewOutputDir=…` to the forked test JVM (three lines).
+
+**What this does and does not prove.** A host-side Robolectric render proves layout, typography,
+colour and hierarchy for the four editable editions. It does not prove GPU blur, animation
+smoothness or on-device behaviour — those stay in the Device verification column.
+
+**Blocks to report to the owner:** the sandbox has no JDK/Gradle/SDK, so nothing can be compiled or
+rendered locally; renders must run in CI; and CI artifacts cannot be downloaded back into the
+sandbox, so the gallery has to be published to a reachable place (Pages, a machine-owned orphan
+branch, or a release asset) for the owner to open it.
+
+**Baseline renders** are the first CI run of `preview-render.yml`: CLASSIC / VERTEX / NEON / AURA
+home in light and dark, plus empty and heavy datasets for each. MOCHI and LUMINA are frozen and are
+deliberately not rendered.

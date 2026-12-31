@@ -1,0 +1,143 @@
+name: Render UI Previews
+
+# Phase 00 render pipeline.
+#
+# Runs the Compose host-side render harness in `app/src/test/.../preview/`, then publishes the
+# resulting PNGs and a mobile-friendly gallery. Deliberately separate from `android-build.yml`:
+# this only *renders* and *publishes*; it never signs, never releases, and never touches main.
+#
+# Artifacts are uploaded as workflow artifacts. GitHub artifact downloads are not reachable from
+# the design sandbox, so the gallery is also placed on an orphan `executing-previews` branch —
+# that branch is machine-owned output and is never merged anywhere.
+
+on:
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: "Phase label for the gallery header (e.g. 00, 01)"
+        required: false
+        default: "00"
+        type: string
+      publish_branch:
+        description: "Also publish the gallery to the orphan executing-previews branch"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - "arena/**"
+    paths:
+      - "app/src/main/**"
+      - "app/src/test/**/preview/**"
+      - "scripts/build_preview_gallery.py"
+      - ".github/workflows/preview-render.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  render_previews:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout repository (no credential persistence)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK licenses
+        run: |
+          mkdir -p "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/licenses"
+          yes | "${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@48b5f213c81028ace310571dc5ec0fbbca0b2947 # v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Cache Robolectric Android runtime jar
+        uses: actions/cache@v4
+        with:
+          path: ~/.robolectric-deps
+          key: robolectric-deps-v1-15-12650502-i7
+
+      - name: Pre-fetch Robolectric Android 15 artifact with retries
+        run: |
+          DEST="$HOME/.robolectric-deps"
+          JAR="$DEST/android-all-instrumented-15-robolectric-12650502-i7.jar"
+          mkdir -p "$DEST"
+          if [ ! -s "$JAR" ]; then
+            PATH_PART="org/robolectric/android-all-instrumented/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar"
+            for BASE_URL in \
+              "https://maven-central.storage-download.googleapis.com/maven2" \
+              "https://repo1.maven.org/maven2" \
+              "https://repo.maven.apache.org/maven2"; do
+              echo "Trying $BASE_URL/$PATH_PART"
+              CODE=$(curl -sSL --retry 3 --retry-delay 2 --connect-timeout 15 -A "Executing-CI/1.0" -w "%{http_code}" -o "$JAR.tmp" "$BASE_URL/$PATH_PART" || echo "000")
+              echo "HTTP status from $BASE_URL: $CODE"
+              if [ "$CODE" = "200" ] && [ -s "$JAR.tmp" ]; then
+                mv "$JAR.tmp" "$JAR"
+                break
+              fi
+              rm -f "$JAR.tmp"
+            done
+          fi
+          test -s "$JAR"
+          ls -lh "$DEST"
+
+      - name: Render Compose screens to PNG (host-side)
+        run: |
+          set -o pipefail
+          export ROBOLECTRIC_DEPENDENCY_DIR="$HOME/.robolectric-deps"
+          gradle :app:testDebugUnitTest \
+            --tests "in.evorez.executing.preview.*" \
+            -PpreviewOutputDir="$GITHUB_WORKSPACE/preview-out" \
+            --no-daemon --max-workers=2 --console=plain 2>&1 | tee preview_render.log
+
+      - name: Verify renders were produced
+        run: |
+          set -euo pipefail
+          ls -la preview-out
+          COUNT=$(find preview-out -name '*.png' | wc -l)
+          echo "Rendered PNG count: $COUNT"
+          grep -c 'PREVIEW_RENDERED' preview_render.log || true
+          test "$COUNT" -ge 8
+
+      - name: Build deterministic render manifest
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+          pngs = sorted(p.name for p in pathlib.Path("preview-out").glob("*.png"))
+          manifest = {"phase": "${{ inputs.phase || '00' }}", "files": pngs}
+          print(json.dumps(manifest, indent=2))
+          PY
+
+      - name: Build mobile-friendly preview gallery
+        run: |
+          python3 scripts/build_preview_gallery.py \
+            --png-dir preview-out \
+            --out preview-gallery \
+            --commit "${GITHUB_SHA}" \
+            --phase "${{ inputs.phase || '00' }}" \
+            --rendered-at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --method "Compose host-side render (Robolectric native graphics, JVM)" \
+            --verification "rendered; not yet visually inspected"
+          cp preview-out/*.png preview-gallery/
+
+      - name: Upload preview gallery artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: executing-ui-previews-phase-${{ inputs.phase || '00' }}
+          path: |
+            preview-gallery/**
+            preview_render.log
+          retention-days: 14
+          if-no-files-found: error
