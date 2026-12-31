@@ -38,8 +38,10 @@ permissions:
 jobs:
   render_previews:
     runs-on: ubuntu-latest
+    # contents: write is scoped to this job only, and only so the publish step can push the
+    # machine-owned executing-previews branch. Nothing here can push to main or sign a release.
     permissions:
-      contents: read
+      contents: write
 
     steps:
       - name: Checkout repository (no credential persistence)
@@ -164,3 +166,42 @@ jobs:
             preview_render.log
           retention-days: 14
           if-no-files-found: error
+
+      # The design sandbox cannot reach GitHub artifact storage, so the renders are also committed
+      # to the machine-owned `executing-previews` branch. That branch is output only: never merged,
+      # never opened as a PR, and it holds no app source.
+      - name: Publish gallery to the executing-previews branch
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.publish_branch }}" != "true" ]; then
+            echo "publish_branch not requested — skipping branch publish"
+            exit 0
+          fi
+          PHASE="${{ inputs.phase || '00' }}"
+          REMOTE="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          rm -rf /tmp/pv-publish && mkdir -p /tmp/pv-publish
+          cd /tmp/pv-publish
+          git init -q -b executing-previews
+          git config user.name "Executing Preview Bot"
+          git config user.email "preview-bot@users.noreply.github.com"
+          # Continue from the existing branch history when it is there, otherwise start an orphan.
+          if git fetch -q --depth=1 "$REMOTE" executing-previews 2>/dev/null; then
+            git checkout -q -B executing-previews FETCH_HEAD
+            echo "continuing existing executing-previews history"
+          else
+            echo "no executing-previews branch yet — starting an orphan branch"
+          fi
+          rm -rf "phase-$PHASE" latest
+          mkdir -p "phase-$PHASE" latest
+          cp -r "$GITHUB_WORKSPACE/preview-gallery/." "phase-$PHASE/"
+          cp -r "$GITHUB_WORKSPACE/preview-gallery/." latest/
+          git add -A
+          if git diff --cached --quiet; then
+            echo "no preview changes to publish"
+          else
+            git commit -q -m "previews: phase $PHASE renders from ${GITHUB_SHA}"
+            git push -q "$REMOTE" HEAD:refs/heads/executing-previews
+            echo "published phase-$PHASE and latest to executing-previews"
+          fi
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
