@@ -80,8 +80,8 @@ import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
 import `in`.evorez.executing.ui.components.outwardGlassShadow
+import `in`.evorez.executing.ui.navigation.AuraLiquidGlassNavBar
 import `in`.evorez.executing.ui.navigation.EditionNavItem
-import `in`.evorez.executing.ui.navigation.EditionChromeNavBar
 import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 
@@ -741,7 +741,27 @@ fun AuraBottomNavBar(
             AuraTab.INSIGHTS -> 4
         }
     }
-    EditionChromeNavBar(
+    // Aura renders its own Liquid Glass capsule ([AuraLiquidGlassNavBar]) inside the shell's
+    // floating pill host: real backdrop blur comes from the host, and the bar owns the travelling
+    // lens, its refraction rim, shadow and spring physics. Destinations, order, callbacks, the
+    // optional Focus tab and navigation state are unchanged.
+    val tabDescriptions = if (!showFocusTab) {
+        listOf(
+            stringResource(R.string.a11y_aura_tab_today),
+            stringResource(R.string.a11y_aura_tab_habits),
+            stringResource(R.string.a11y_aura_tab_planner),
+            stringResource(R.string.a11y_aura_tab_insights)
+        )
+    } else {
+        listOf(
+            stringResource(R.string.a11y_aura_tab_today),
+            stringResource(R.string.a11y_aura_tab_habits),
+            stringResource(R.string.a11y_aura_tab_focus),
+            stringResource(R.string.a11y_aura_tab_planner),
+            stringResource(R.string.a11y_aura_tab_insights)
+        )
+    }
+    AuraLiquidGlassNavBar(
         items = items,
         selectedIndex = selectedIndex,
         onSelectIndex = { idx ->
@@ -757,33 +777,13 @@ fun AuraBottomNavBar(
                 }
             }
         },
-        containerColor = if (useExternalGlassSurface) Color.Transparent else palette.navBg,
-        containerBorderColor = if (useExternalGlassSurface) Color.Transparent else palette.cardBorder,
-        lensFillBrush = Brush.verticalGradient(
-            if (!palette.isDark) {
-                listOf(Color.White.copy(alpha = 0.72f), palette.accent.copy(alpha = 0.14f))
-            } else {
-                listOf(Color.White.copy(alpha = 0.14f), palette.accent.copy(alpha = 0.24f))
-            }
-        ),
-        lensBorderBrush = Brush.verticalGradient(
-            if (!palette.isDark) {
-                listOf(Color.White.copy(alpha = 0.90f), palette.accent.copy(alpha = 0.34f))
-            } else {
-                listOf(Color.White.copy(alpha = 0.30f), palette.accent.copy(alpha = 0.44f))
-            }
-        ),
         activeContentColor = palette.accent,
-        inactiveContentColor = if (palette.isDark) palette.inkSecondary else Color(0xFF2D323C),
-        containerCornerRadius = 999.dp,
-        lensCornerRadius = 999.dp,
-        horizontalMargin = 18.dp,
-        verticalMargin = 10.dp,
-        navHeight = 64.dp,
-        shadowElevation = if (useExternalGlassSurface) 0.dp else 10.dp,
+        inactiveContentColor = palette.inkSecondary,
+        tabDescriptions = tabDescriptions,
+        hostedInExternalPill = useExternalGlassSurface,
         iconSize = 22.dp,
         labelFontSize = 11.5.sp,
-        hostedInExternalPill = useExternalGlassSurface,
+        showNavLabels = ExecutingTheme.settings.showNavLabels,
         onInteractionChanged = onInteractionChanged
     )
 }

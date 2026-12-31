@@ -1622,4 +1622,9 @@
     <string name="ui_home_lead_partial">%1$d of %2$d intentions complete so far.</string>
     <string name="a11y_home_next_card">Next summary card</string>
     <string name="a11y_home_previous_card">Previous summary card</string>
+    <string name="a11y_aura_tab_today">Today tab</string>
+    <string name="a11y_aura_tab_habits">Habits tab</string>
+    <string name="a11y_aura_tab_planner">Planner tab</string>
+    <string name="a11y_aura_tab_insights">Insights tab</string>
+    <string name="a11y_aura_tab_focus">Focus tab</string>
 </resources>
