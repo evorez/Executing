@@ -69,7 +69,7 @@ class RenderPreviewScreensTest {
                 val mode = if (isDark) "dark" else "light"
                 writePng(
                     render(edition, isDark, PreviewFixtures.DataSet.STANDARD),
-                    "home_${edition.name.lowercase()}_$mode.png"
+                    "${edition.name.lowercase()}_home_$mode.png"
                 )
             }
         }
