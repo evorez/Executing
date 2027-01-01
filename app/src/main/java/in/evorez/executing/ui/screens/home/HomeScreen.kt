@@ -539,7 +539,7 @@ fun HomeScreen(
         completedCount = completedToday,
         totalCount = effectiveScheduledToday,
         streakDays = topCurrentStreak,
-        topPriorityHabits = topPriorityItems.filterIsInstance<in.evorez.executing.domain.engine.TopPriorityItem.HabitPriority>().map { it.habit },
+        topPriorityHabits = topPriorityItems.filterIsInstance<TopPriorityItem.HabitPriority>().map { it.habit },
         allTasks = classicTasksForDate,
         onSelectDate = { date -> selectedDateIso = date.toString() },
         onOpenHabitDetail = onOpenHabitDetail,
