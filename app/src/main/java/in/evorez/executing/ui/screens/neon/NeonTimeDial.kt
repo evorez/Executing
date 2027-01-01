@@ -91,7 +91,7 @@ internal fun NeonTimeDialHome(
     var selectedHourBand by remember(selectedDateIso) { mutableStateOf<Int?>(null) }
 
     val filtered = remember(scheduledForDate, selectedHourBand) {
-        if (selectedHourBand == null) {
+        val banded = if (selectedHourBand == null) {
             scheduledForDate
         } else {
             scheduledForDate.filter { habit ->
@@ -99,6 +99,10 @@ internal fun NeonTimeDialHome(
                 start / 60 == selectedHourBand
             }
         }
+        // Timed habits read in clock order; anything without a time sits at the end.
+        banded.sortedWith(
+            compareBy({ it.startTimeMinutes ?: Int.MAX_VALUE }, { it.name.lowercase() })
+        )
     }
 
     LazyColumn(

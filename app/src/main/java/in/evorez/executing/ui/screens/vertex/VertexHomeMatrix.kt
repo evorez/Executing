@@ -123,10 +123,15 @@ internal fun VertexHomeRedesign(
 
         item(key = "vertex_matrix_label") {
             HomeBlockLabel(
-                text = "${selectedDate.dayOfWeek.getDisplayName(TextStyle.SHORT, java.util.Locale.ENGLISH)} · $doneForSelected/${scheduledForSelected.size}",
+                text = selectedDate.format(
+                    java.time.format.DateTimeFormatter.ofPattern(
+                        "EEE d MMM",
+                        java.util.Locale.getDefault()
+                    )
+                ).uppercase(java.util.Locale.getDefault()),
                 trailing = {
                     HomeNumeral(
-                        text = stringResource(R.string.ui_home_inspect_day, "${scheduledForSelected.size}"),
+                        text = "$doneForSelected/${scheduledForSelected.size}",
                         color = palette.accent
                     )
                 }
@@ -324,7 +329,7 @@ private fun VertexWeeklyMatrix(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = day.dayOfWeek.getDisplayName(TextStyle.NARROW, java.util.Locale.ENGLISH),
+                        text = day.dayOfWeek.getDisplayName(TextStyle.NARROW, java.util.Locale.getDefault()),
                         style = tokens.caption,
                         color = when {
                             isSelected -> palette.accent
@@ -356,14 +361,6 @@ private fun VertexWeeklyMatrix(
                     val iso = day.toString()
                     val dayLogs = logsByDate[iso].orEmpty()
                     val state = HabitScheduleEngine.resolveDayState(habit, day, dayLogs[habit.id], today)
-                    val cellColor = when (state) {
-                        HabitDayState.COMPLETED -> tints.done
-                        HabitDayState.INTENTIONALLY_SKIPPED -> tints.skipped
-                        HabitDayState.MISSED -> tints.missed
-                        HabitDayState.PARTIALLY_COMPLETED -> tints.pending
-                        HabitDayState.PENDING -> palette.cardSoft
-                        else -> androidx.compose.ui.graphics.Color.Transparent
-                    }
                     val isSelectedDay = day == selectedDate
                     val cellDescription = stringResource(
                         R.string.a11y_home_matrix_cell,
@@ -371,26 +368,49 @@ private fun VertexWeeklyMatrix(
                         iso,
                         state.name.lowercase()
                     )
+                    val cellShape = RoundedCornerShape(5.dp)
+                    val cellModifier = Modifier
+                        .size(26.dp)
+                        .clip(cellShape)
+                        .then(
+                            when (state) {
+                                HabitDayState.COMPLETED ->
+                                    Modifier.background(tints.done)
+                                HabitDayState.PARTIALLY_COMPLETED ->
+                                    Modifier.background(tints.pending)
+                                HabitDayState.MISSED ->
+                                    Modifier
+                                        .border(1.5.dp, tints.missed, cellShape)
+                                HabitDayState.INTENTIONALLY_SKIPPED ->
+                                    Modifier.background(palette.cardSoft)
+                                HabitDayState.PENDING ->
+                                    Modifier.background(palette.cardSoft)
+                                else -> Modifier
+                            }
+                        )
+                        .then(
+                            if (isSelectedDay) {
+                                Modifier.border(1.dp, palette.accent, cellShape)
+                            } else Modifier
+                        )
+                        .clickable(role = Role.Button) { onSelectDate(day) }
+                        .semantics { contentDescription = cellDescription }
                     Box(
-                        modifier = Modifier
-                            .size(26.dp)
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(cellColor)
-                            .then(
-                                if (isSelectedDay) {
-                                    Modifier.border(1.dp, palette.accent, RoundedCornerShape(5.dp))
-                                } else Modifier
-                            )
-                            .clickable(role = Role.Button) { onSelectDate(day) }
-                            .semantics { contentDescription = cellDescription },
+                        modifier = cellModifier,
                         contentAlignment = Alignment.Center
                     ) {
-                        if (state == HabitDayState.COMPLETED) {
-                            Text(
+                        when (state) {
+                            HabitDayState.COMPLETED -> Text(
                                 text = "✓",
                                 style = tokens.caption.copy(fontSize = 9.sp),
                                 color = palette.onAccent
                             )
+                            HabitDayState.INTENTIONALLY_SKIPPED -> Box(
+                                modifier = Modifier
+                                    .size(width = 10.dp, height = 2.dp)
+                                    .background(tints.skipped, RoundedCornerShape(1.dp))
+                            )
+                            else -> Unit
                         }
                     }
                 }

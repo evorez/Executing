@@ -87,34 +87,40 @@ internal fun ClassicHomeBody(
         verticalArrangement = Arrangement.spacedBy(tokens.blockGap)
     ) {
         item(key = "classic_masthead") {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (onCustomizeWidgets != null) {
-                    Text(
-                        text = stringResource(R.string.ui_home_customize_widgets),
-                        style = tokens.caption,
-                        color = colors.accent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button, onClick = onCustomizeWidgets)
-                            .padding(vertical = 2.dp)
-                    )
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = selectedDate.format(
-                        DateTimeFormatter.ofPattern("EEEE, d MMMM")
+                        DateTimeFormatter.ofPattern("EEEE, d MMMM", java.util.Locale.getDefault())
                     ),
                     style = tokens.caption,
                     color = colors.textTertiary
                 )
-                Text(
-                    text = if (selectedDate == today) {
-                        stringResource(R.string.ui_today_s_title_placeholder)
-                    } else {
-                        stringResource(R.string.a11y_today)
-                    },
-                    style = tokens.display,
-                    color = colors.textPrimary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (selectedDate == today) {
+                            stringResource(R.string.ui_today_s_title_placeholder)
+                        } else {
+                            stringResource(R.string.a11y_today)
+                        },
+                        style = tokens.display,
+                        color = colors.textPrimary
+                    )
+                    if (onCustomizeWidgets != null) {
+                        Text(
+                            text = stringResource(R.string.ui_home_customize_widgets),
+                            style = tokens.caption,
+                            color = colors.accent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(role = Role.Button, onClick = onCustomizeWidgets)
+                                .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -174,7 +180,7 @@ internal fun ClassicHomeBody(
         }
 
         item(key = "classic_habits_label") {
-            HomeBlockLabel(text = stringResource(R.string.ui_habits_completed))
+            HomeBlockLabel(text = stringResource(R.string.ui_home_habits))
         }
 
         if (scheduledToday.isEmpty()) {
@@ -192,10 +198,21 @@ internal fun ClassicHomeBody(
                             log = log,
                             today = today
                         )
-                        val line = if (habit.type == `in`.evorez.executing.domain.model.HabitType.DURATION) {
+                        val stateText = when (state) {
+                            `in`.evorez.executing.domain.model.HabitDayState.MISSED ->
+                                stringResource(R.string.ui_home_missed)
+                            `in`.evorez.executing.domain.model.HabitDayState.INTENTIONALLY_SKIPPED ->
+                                stringResource(R.string.ui_skipped)
+                            else -> null
+                        }
+                        val line = stateText ?: if (habit.type == `in`.evorez.executing.domain.model.HabitType.DURATION) {
                             val minutes = habit.durationMinutes
                             val logged = log?.recordedValue?.toInt() ?: 0
-                            "$logged of $minutes min"
+                            stringResource(
+                                R.string.ui_home_min_of,
+                                logged.toString(),
+                                minutes.toString()
+                            )
                         } else if (habit.unit.isNotEmpty()) {
                             val logged = log?.recordedValue ?: 0.0
                             "${formatNum(logged)} / ${formatNum(habit.targetValue)} ${habit.unit}"
@@ -269,13 +286,23 @@ private fun ClassicRingBlock(
                 color = colors.textPrimary
             )
             Text(
-                text = "$completedCount of $totalCount complete",
+                text = if (totalCount <= 0) {
+                    stringResource(R.string.ui_today_s_nothing_planned)
+                } else if (completedCount >= totalCount) {
+                    stringResource(R.string.ui_home_all_done)
+                } else {
+                    stringResource(
+                        R.string.ui_home_done_of,
+                        completedCount.toString(),
+                        totalCount.toString()
+                    )
+                },
                 style = tokens.body,
                 color = colors.textSecondary
             )
             if (streakDays > 0) {
                 Text(
-                    text = "$streakDays day streak",
+                    text = stringResource(R.string.ui_home_day_streak, streakDays.toString()),
                     style = tokens.caption,
                     color = colors.textTertiary
                 )
@@ -295,7 +322,6 @@ private fun ClassicWeekStrip(
 ) {
     val tokens = LocalEditionDesignTokens.current
     val colors = ExecutingTheme.colors
-    val letters = listOf("M", "T", "W", "T", "F", "S", "S")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -304,7 +330,7 @@ private fun ClassicWeekStrip(
             .padding(horizontal = 8.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
-        weekDays.forEachIndexed { i, day ->
+        weekDays.forEach { day ->
             val selected = day == selectedDate
             val isToday = day == today
             Column(
@@ -316,7 +342,10 @@ private fun ClassicWeekStrip(
                     .padding(horizontal = 6.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = letters.getOrElse(i) { "" },
+                    text = day.dayOfWeek.getDisplayName(
+                        java.time.format.TextStyle.NARROW,
+                        java.util.Locale.getDefault()
+                    ),
                     style = tokens.caption,
                     color = if (selected) colors.accent else colors.textTertiary
                 )

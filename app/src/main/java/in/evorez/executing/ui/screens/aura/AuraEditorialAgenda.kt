@@ -36,7 +36,6 @@ import `in`.evorez.executing.ui.theme.LocalEditionDesignTokens
 import `in`.evorez.executing.ui.theme.LocalEditionStateTints
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.TextStyle
 
 /**
  * Phase 02 — AURA home, rebuilt as an editorial agenda with a weather-like atmosphere.
@@ -81,8 +80,12 @@ internal fun AuraEditorialAgenda(
         item(key = "aura_masthead") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = today.dayOfWeek.getDisplayName(TextStyle.FULL, java.util.Locale.getDefault()) +
-                        ", " + stringResource(R.string.ui_home_week_of, today.dayOfMonth.toString()),
+                    text = today.format(
+                        java.time.format.DateTimeFormatter.ofPattern(
+                            "EEEE, d MMMM",
+                            java.util.Locale.getDefault()
+                        )
+                    ),
                     style = tokens.caption,
                     color = palette.accent
                 )
@@ -189,7 +192,11 @@ internal fun AuraEditorialAgenda(
                             Text(
                                 text = detail,
                                 style = tokens.caption,
-                                color = palette.inkSecondary
+                                color = when (state) {
+                                    HabitDayState.INTENTIONALLY_SKIPPED -> tints.skipped
+                                    HabitDayState.MISSED -> tints.missed
+                                    else -> palette.inkSecondary
+                                }
                             )
                         }
                     }
@@ -220,7 +227,7 @@ internal fun AuraEditorialAgenda(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(start = 40.dp)
-                            .background(palette.cardBorder.copy(alpha = 0.35f))
+                            .background(if (palette.isDark) palette.cardBorder.copy(alpha = 0.6f) else palette.cardBorder.copy(alpha = 0.55f))
                             .height(1.dp)
                     )
                 }
