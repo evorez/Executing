@@ -1,0 +1,98 @@
+/* ==========================================================================
+   EXECUTING — Design Studio · shared theme tokens
+   Four editions, each with light and dark. Each edition carries its own
+   typographic voice, surface model and accent discipline.
+   ========================================================================== */
+
+:root {
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-serif: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --dur-1: 120ms;
+  --dur-2: 220ms;
+  --dur-3: 380ms;
+}
+
+/* ------------------------------ CLASSIC --------------------------------- */
+.phone[data-variant="classic"][data-mode="light"] {
+  --bg: #f2f2f7; --bg-2: #ffffff; --surface: #ffffff; --surface-2: #f7f7fa;
+  --fg: #101013; --fg-2: #5c5c66; --fg-3: #8e8e98;
+  --line: rgba(20, 20, 30, .10); --line-2: rgba(20, 20, 30, .06);
+  --accent: #007aff; --accent-ink: #ffffff; --accent-soft: rgba(0, 122, 255, .12);
+  --done: #34c759; --skipped: #a1a1aa; --missed: #ff3b30; --partial: #ff9f0a;
+  --font-display: var(--font-ui); --font-body: var(--font-ui); --font-num: var(--font-ui);
+  --shadow: 0 1px 2px rgba(15, 15, 25, .06), 0 8px 24px rgba(15, 15, 25, .05);
+}
+.phone[data-variant="classic"][data-mode="dark"] {
+  --bg: #000000; --bg-2: #0c0c0f; --surface: #17171b; --surface-2: #121215;
+  --fg: #f5f5f7; --fg-2: #a1a1ad; --fg-3: #6c6c78;
+  --line: rgba(255, 255, 255, .12); --line-2: rgba(255, 255, 255, .07);
+  --accent: #0a84ff; --accent-ink: #ffffff; --accent-soft: rgba(10, 132, 255, .18);
+  --done: #30d158; --skipped: #7c7c88; --missed: #ff453a; --partial: #ff9f0a;
+  --font-display: var(--font-ui); --font-body: var(--font-ui); --font-num: var(--font-ui);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .5), 0 12px 32px rgba(0, 0, 0, .5);
+}
+
+/* ------------------------------- VERTEX --------------------------------- */
+.phone[data-variant="vertex"][data-mode="light"] {
+  --bg: #e8ebe8; --bg-2: #f4f6f4; --surface: #ffffff; --surface-2: #f0f3f0;
+  --fg: #0e1512; --fg-2: #4d5c55; --fg-3: #7d8a84;
+  --line: rgba(14, 21, 18, .13); --line-2: rgba(14, 21, 18, .07);
+  --accent: #12855f; --accent-ink: #ffffff; --accent-soft: rgba(18, 133, 95, .13);
+  --done: #12855f; --skipped: #8a7a3f; --missed: #b34a2e; --partial: #9a6a1e;
+  --font-display: var(--font-mono); --font-body: var(--font-ui); --font-num: var(--font-mono);
+  --shadow: 0 1px 2px rgba(10, 20, 15, .07), 0 10px 30px rgba(10, 20, 15, .07);
+}
+.phone[data-variant="vertex"][data-mode="dark"] {
+  --bg: #060907; --bg-2: #0d1410; --surface: #111a15; --surface-2: #0b120e;
+  --fg: #eaf3ee; --fg-2: #93a79c; --fg-3: #62746a;
+  --line: rgba(190, 230, 205, .14); --line-2: rgba(190, 230, 205, .07);
+  --accent: #5ee6a8; --accent-ink: #04120b; --accent-soft: rgba(94, 230, 168, .14);
+  --done: #5ee6a8; --skipped: #c9a86a; --missed: #f4855f; --partial: #e0b45c;
+  --font-display: var(--font-mono); --font-body: var(--font-ui); --font-num: var(--font-mono);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 14px 36px rgba(0, 0, 0, .55);
+}
+
+/* -------------------------------- NEON ---------------------------------- */
+.phone[data-variant="neon"][data-mode="light"] {
+  --bg: #ffffff; --bg-2: #f4f6fb; --surface: #ffffff; --surface-2: #f2f5fa;
+  --fg: #0a0d14; --fg-2: #55607a; --fg-3: #8b94ab;
+  --line: rgba(10, 13, 20, .11); --line-2: rgba(10, 13, 20, .06);
+  --accent: #0890b8; --accent-ink: #ffffff; --accent-soft: rgba(8, 144, 184, .12);
+  --accent-2: #7b3ce0;
+  --done: #0890b8; --skipped: #7b3ce0; --missed: #c02463; --partial: #b06a00;
+  --font-display: var(--font-ui); --font-body: var(--font-ui); --font-num: var(--font-ui);
+  --shadow: 0 1px 2px rgba(10, 13, 20, .06), 0 10px 28px rgba(10, 13, 20, .07);
+}
+.phone[data-variant="neon"][data-mode="dark"] {
+  --bg: #000000; --bg-2: #05060a; --surface: #0b0d14; --surface-2: #07090f;
+  --fg: #f2f5ff; --fg-2: #98a3bd; --fg-3: #5d6780;
+  --line: rgba(160, 185, 255, .15); --line-2: rgba(160, 185, 255, .07);
+  --accent: #38e8ff; --accent-ink: #02131a; --accent-soft: rgba(56, 232, 255, .14);
+  --accent-2: #b06bff;
+  --done: #38e8ff; --skipped: #b06bff; --missed: #ff5a8a; --partial: #ffc24d;
+  --font-display: var(--font-ui); --font-body: var(--font-ui); --font-num: var(--font-ui);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 16px 40px rgba(0, 0, 0, .6);
+}
+
+/* -------------------------------- AURA ---------------------------------- */
+.phone[data-variant="aura"][data-mode="light"] {
+  --bg: #fbf9f6; --bg-2: #f3eee7; --surface: #ffffff; --surface-2: #f7f2ec;
+  --fg: #1a1814; --fg-2: #6a635a; --fg-3: #9c948a;
+  --line: rgba(26, 24, 20, .11); --line-2: rgba(26, 24, 20, .06);
+  --accent: #7a5ea8; --accent-ink: #ffffff; --accent-soft: rgba(122, 94, 168, .12);
+  --done: #2f7d5f; --skipped: #96793a; --missed: #b04a63; --partial: #a8761f;
+  --font-display: var(--font-serif); --font-body: var(--font-ui); --font-num: var(--font-serif);
+  --shadow: 0 1px 2px rgba(26, 24, 20, .06), 0 12px 32px rgba(26, 24, 20, .09);
+}
+.phone[data-variant="aura"][data-mode="dark"] {
+  --bg: #0b0d16; --bg-2: #11141f; --surface: #161a26; --surface-2: #11141f;
+  --fg: #f4f1ea; --fg-2: #b3ada3; --fg-3: #7e786f;
+  --line: rgba(244, 241, 234, .13); --line-2: rgba(244, 241, 234, .07);
+  --accent: #b7a6ff; --accent-ink: #17142b; --accent-soft: rgba(183, 166, 255, .14);
+  --done: #7fe0bd; --skipped: #d3b47a; --missed: #e58aa6; --partial: #e0bb6a;
+  --font-display: var(--font-serif); --font-body: var(--font-ui); --font-num: var(--font-serif);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .6), 0 14px 36px rgba(0, 0, 0, .5);
+}

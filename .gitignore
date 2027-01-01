@@ -74,3 +74,8 @@ __pycache__/
 # Phase 00 previews pulled back from the executing-previews branch for local viewing.
 # The published copies live on that branch; these are working files only.
 preview-gallery/
+
+# Design Studio generated output (the studio source stays tracked)
+design-studio/renders/
+design-studio/Executing-Design-Studio.html
+design-studio/Executing-Design-Studio.zip
