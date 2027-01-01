@@ -37,6 +37,8 @@ and it does **not** prove GPU blur, animation smoothness or device behaviour.
 | 19 | Screen transitions and micro-interactions | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 20 | Remaining eligible screens/components | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 00 | Render harness + current-UI baseline | ✅ `b956e4a` | ✅ CI | ✅ 20 PNGs | ✅ run `53025446920` | ◐ 2 defects found | ⬜ | ⬜ |
+| 01 | Design tokens (per-edition geometry/type + state tints) | ✅ `0dedf598` | ✅ CI | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
+| 02 | Four rebuilt homepages (CLASSIC / VERTEX / NEON / AURA) | ✅ `6f3cba88` | ✅ CI | ⬜ | ✅ run `53098554836` | ✅ two review rounds | ⬜ | ⬜ |
 
 ## Colour and corner-radius work is explicitly not a phase
 
@@ -177,3 +179,59 @@ later phases rebuild.
 
 **Honest limit restated:** these are host-side renders. Blur, motion and device behaviour remain
 unproven and stay red in the Device verification column.
+
+## Phase 01 — per-edition design tokens (2026-12-31)
+
+`ui/theme/EditionDesignTokens.kt` gains the geometry-and-type half of the four directions
+(`EditionDesignTokens`), resolved per edition in `ExecutingTheme` and exposed through
+`LocalEditionDesignTokens`. The tokens carry spacing, corners, row height, a type ramp and four
+behaviour flags (`rowsAsCards`, `cardHasBorder`, `allowsGlass`, `timeAwareBackdrop`), so a home
+screen reads `tokens.rowHeight` rather than inventing a number. `EditionStateTints` +
+`LocalEditionStateTints` add per-edition `done / pending / skipped / missed` colours so a state is
+never coloured by accident. Neither layer touches a frozen edition's palette.
+
+Gates: `contrast_audit.py` PASS (0 eligible failures, 14 protected), `theme_integrity.py` PASS,
+`quality_bar.py` no new violations, `ui_audit.py` PASS. `theme_integrity` initially failed on a
+comment in the new shared file that named the two frozen editions; the comment was reworded, not
+the baseline.
+
+## Phase 02 — four rebuilt homepages (2026-12-31)
+
+The four editable homepages are rebuilt against the phase 01 tokens. Each edition keeps its
+`…HomeTab` entry point and signature; only the body now calls the new composition, so the router,
+callbacks and the profile sheet are untouched. State is always resolved through
+`HabitScheduleEngine.resolveDayState`, so completed, pending, skipped and missed are four distinct
+facts rather than a boolean.
+
+| Edition | Composition | Signature element |
+|---|---|---|
+| CLASSIC | `ui/screens/home/ClassicHomeRedesign.kt` | Apple Reminders / Things 3 — one calm list, a single 84dp completion ring, a week strip, then priorities and habits |
+| VERTEX | `ui/screens/vertex/VertexHomeMatrix.kt` | Linear-grade instrumentation — a weekly habit matrix you inspect by day |
+| NEON | `ui/screens/neon/NeonTimeDial.kt` | AMOLED interactive Time Dial — the rim is the control; the ring is today's progress |
+| AURA | `ui/screens/aura/AuraEditorialAgenda.kt` | Apple Journal / Weather — a large serif day number over a numbered editorial agenda |
+
+`ui/components/HomePrimitives.kt` holds the shared row, ring, block label, divider, numeral and
+empty line, so all four homes share one row implementation styled by tokens rather than four
+copies. Widget customisation stays reachable from CLASSIC's masthead ("Customize home" opens the
+existing `UniversalWidgetGallerySheet`), so removing the inline widget board lost no capability.
+
+**Verification (separate columns, not a substitute for one another):**
+
+- **Compilation / render:** CI run `53098554836` — `Render Compose screens to PNG (host-side)`
+  succeeded, 16 PNGs published to `executing-previews/latest`.
+- **Visual inspection:** two rounds. The first render was inspected and its defects fixed; the
+  second was inspected and re-fixed. Defects found and corrected:
+  1. CLASSIC — "Customize home" floated above the date; the ring block and the empty line both
+     said "nothing planned"; "HABITS COMPLETED" labelled a mostly-incomplete list; weekday
+     initials and the complete/streak/duration lines were hardcoded English; a missed day was
+     indistinguishable from a pending one.
+  2. VERTEX — every past day resolved MISSED and rendered as the same solid block (a wall of
+     error); states now differ by shape as well as hue (completed solid + tick, missed outline,
+     skipped neutral + dash); weekday initials and the day label were forced to `Locale.ENGLISH`;
+     "Inspect day N" duplicated the row count; a lone "SCORE 0%" card and a "+6% delta on a 0%
+     score appeared on an empty day.
+  3. NEON — rows were not in clock order; the empty state was stated three times.
+  4. AURA — the date overline read "Friday, Week of 1"; skipped and missed details used the same
+     ink; "Nothing planned for today" appeared twice; the tasks heading said "Inspect day N".
+- **Device verification / Owner acceptance:** ⬜. Host-side renders cannot prove GPU blur, motion
+  or on-device behaviour, and the owner has not yet signed off.

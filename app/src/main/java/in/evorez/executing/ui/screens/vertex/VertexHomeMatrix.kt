@@ -100,14 +100,18 @@ internal fun VertexHomeRedesign(
         ),
         verticalArrangement = Arrangement.spacedBy(tokens.blockGap)
     ) {
-        item(key = "vertex_score_bar") {
-            VertexScoreBar(
-                pct = executionSummary.first,
-                deltaLabel = executionSummary.second,
-                bars = executionSummary.third,
-                hasPlan = activeHabits.isNotEmpty(),
-                onOpenScoreStats = onOpenScoreStats
-            )
+        // With nothing to plan, a lone "SCORE 0%" card is a meaningless stat; the empty line
+        // below says the one true thing about the day.
+        if (activeHabits.isNotEmpty()) {
+            item(key = "vertex_score_bar") {
+                VertexScoreBar(
+                    pct = executionSummary.first,
+                    deltaLabel = executionSummary.second,
+                    bars = executionSummary.third,
+                    hasPlan = true,
+                    onOpenScoreStats = onOpenScoreStats
+                )
+            }
         }
 
         if (activeHabits.isNotEmpty()) {
