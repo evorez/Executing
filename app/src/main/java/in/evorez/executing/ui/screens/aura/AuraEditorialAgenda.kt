@@ -139,10 +139,7 @@ internal fun AuraEditorialAgenda(
                     }
                 )
             }
-            items(
-                count = scheduledToday.size,
-                key = { index -> "aura_agenda_${scheduledToday[index].id}" }
-            ) { index ->
+            items(count = scheduledToday.size, key = { index -> "aura_agenda_${scheduledToday[index].id}" }) { index ->
                 val habit = scheduledToday[index]
                 val log = todayLogsMap[habit.id]
                 val state = HabitScheduleEngine.resolveDayState(habit, today, log, today)
@@ -240,10 +237,7 @@ internal fun AuraEditorialAgenda(
                     }
                 )
             }
-            items(
-                count = todayTasks.size,
-                key = { index -> "aura_task_${todayTasks[index].id}" }
-            ) { index ->
+            items(count = todayTasks.size, key = { index -> "aura_task_${todayTasks[index].id}" }) { index ->
                 val task = todayTasks[index]
                 Row(
                     modifier = Modifier

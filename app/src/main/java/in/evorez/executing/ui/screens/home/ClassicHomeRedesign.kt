@@ -165,10 +165,7 @@ internal fun ClassicHomeBody(
                     }
                 )
             }
-            items(
-                items = topPriorityHabits,
-                key = { habit -> "classic_top_${habit.id}" }
-            ) { habit ->
+            items(items = topPriorityHabits, key = { habit -> "classic_top_${habit.id}" }) { habit ->
                 HomeHabitRow(
                     habit = habit,
                     state = HabitScheduleEngine.resolveDayState(
@@ -237,10 +234,7 @@ internal fun ClassicHomeBody(
             item(key = "classic_tasks_label") {
                 HomeBlockLabel(text = stringResource(R.string.ui_home_tasks))
             }
-            items(
-                items = allTasks,
-                key = { task -> "classic_task_${task.id}" }
-            ) { task ->
+            items(items = allTasks, key = { task -> "classic_task_${task.id}" }) { task ->
                 ClassicTaskRow(task = task)
             }
         }

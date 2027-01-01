@@ -163,10 +163,7 @@ internal fun NeonTimeDialHome(
                 )
             }
         } else {
-            items(
-                items = filtered,
-                key = { habit -> "neon_row_${habit.id}" }
-            ) { habit ->
+            items(items = filtered, key = { habit -> "neon_row_${habit.id}" }) { habit ->
                 val log = selectedLogsMap[habit.id]
                 val state = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
                 val done = state == HabitDayState.COMPLETED

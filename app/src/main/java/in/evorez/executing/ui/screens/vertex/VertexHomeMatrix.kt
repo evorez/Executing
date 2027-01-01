@@ -77,7 +77,7 @@ internal fun VertexHomeRedesign(
     val tokens = LocalEditionDesignTokens.current
     val palette = LocalVertexColors.current
     val tints = LocalEditionStateTints.current
-    val weekDays = remember(today) { weekOf(today) }
+    val weekDays = remember(today) { vertexWeekOf(today) }
     val selectedIso = selectedDate.toString()
     val dayLogs = logsByDate[selectedIso].orEmpty()
 
@@ -156,10 +156,7 @@ internal fun VertexHomeRedesign(
                 )
             }
         } else {
-            items(
-                items = scheduledForSelected,
-                key = { habit -> "vertex_row_${habit.id}" }
-            ) { habit ->
+            items(items = scheduledForSelected, key = { habit -> "vertex_row_${habit.id}" }) { habit ->
                 val log = dayLogs[habit.id]
                 val state = HabitScheduleEngine.resolveDayState(habit, selectedDate, log, today)
                 Column {
@@ -429,7 +426,7 @@ private fun VertexWeeklyMatrix(
     }
 }
 
-private fun weekOf(date: LocalDate): List<LocalDate> {
+private fun vertexWeekOf(date: LocalDate): List<LocalDate> {
     val monday = date.minusDays((date.dayOfWeek.value - 1).toLong())
     return (0..6).map { monday.plusDays(it.toLong()) }
 }
