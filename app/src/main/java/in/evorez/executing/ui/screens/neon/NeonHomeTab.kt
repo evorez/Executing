@@ -221,6 +221,9 @@ internal fun NeonHomeTab(
         onToggleHabitOnDate = onToggleHabitOnDate,
         onOpenHabitDetail = onOpenHabitDetail,
         onOpenAdd = onOpenAdd,
-        bottomClearance = bottomClearance
+        bottomClearance = bottomClearance,
+        // The quick-access strip every edition carries; the rebuilt list renders it as its
+        // first row.
+        header = { `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip() },
     )
 }

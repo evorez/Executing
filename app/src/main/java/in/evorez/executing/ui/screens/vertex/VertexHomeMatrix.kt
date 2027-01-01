@@ -72,7 +72,12 @@ internal fun VertexHomeRedesign(
     onCheckHabit: (HabitEntity, String, Boolean) -> Unit,
     onOpenScoreStats: () -> Unit,
     bottomClearance: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * The edition-agnostic quick-access strip, passed in by the caller so it sits at the top of
+     * this edition's list. Renders nothing when its actions are absent.
+     */
+    header: (@Composable () -> Unit)? = null
 ) {
     val tokens = LocalEditionDesignTokens.current
     val palette = LocalVertexColors.current
@@ -100,6 +105,10 @@ internal fun VertexHomeRedesign(
         ),
         verticalArrangement = Arrangement.spacedBy(tokens.blockGap)
     ) {
+        if (header != null) {
+            item(key = "vertex_smart_productivity_strip") { header() }
+        }
+
         // With nothing to plan, a lone "SCORE 0%" card is a meaningless stat; the empty line
         // below says the one true thing about the day.
         if (activeHabits.isNotEmpty()) {

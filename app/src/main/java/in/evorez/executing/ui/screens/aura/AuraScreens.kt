@@ -970,7 +970,10 @@ internal fun AuraHomeTab(
         scheduledToday = scheduledToday,
         todayLogsMap = todayLogsMap,
         completedToday = completedToday,
-        bottomClearance = bottomClearance
+        bottomClearance = bottomClearance,
+        // The quick-access strip every edition carries; the rebuilt list renders it as its
+        // first row.
+        header = { `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip() },
     )
 }
 

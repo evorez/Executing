@@ -56,7 +56,12 @@ internal fun AuraEditorialAgenda(
     todayLogsMap: Map<Long, HabitLogEntity>,
     completedToday: Int,
     bottomClearance: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * The edition-agnostic quick-access strip, passed in by the caller so it sits at the top of
+     * this edition's list. Renders nothing when its actions are absent.
+     */
+    header: (@Composable () -> Unit)? = null
 ) {
     val tokens = LocalEditionDesignTokens.current
     val palette = LocalAuraColors.current
@@ -77,6 +82,10 @@ internal fun AuraEditorialAgenda(
         ),
         verticalArrangement = Arrangement.spacedBy(tokens.blockGap)
     ) {
+        if (header != null) {
+            item(key = "aura_smart_productivity_strip") { header() }
+        }
+
         item(key = "aura_masthead") {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
