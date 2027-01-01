@@ -53,6 +53,12 @@ full-width now-playing pill over the tab pill, with Search merged in as the last
 down folds the tabs to the selected one and narrows the transport into the gap. That is
 BitChord's answer, not necessarily Executing's.
 
+## Two springs, two bars
+
+The plain Haze bar (`FloatingBottomBar`) rides `GlassSpring`. The **glass** bar the owner
+pointed at (`GlassNavBar`) rides `GlassSelectionPill` instead, and that is the one the
+prototype now implements.
+
 ## The spring numbers
 
 - `GlassSpring = spring(dampingRatio = 0.72f, stiffness = 320f)` — indicator and glyph travel.
@@ -100,7 +106,9 @@ BitChord's answer, not necessarily Executing's.
 
 ## How the Executing prototype uses this
 
-See `NAV-DECISION.md` for the comparison and what went into the dock. In short: the prototype's
-dock keeps `GlassSpring`'s **(ζ 0.72, stiffness 320)** for indicator travel, its **0.72 rather
-than 0.85** reasoning, and the **interruptible** per-frame spring integrator; it deliberately
-does **not** copy the vendored code, the now-playing accessory, or GPL-3.0 implementation.
+See `NAV-DECISION.md` for the comparison. In short: the prototype's dock now follows
+`GlassSelectionPill` — travel **280 / 31.4**, lift **250** with damping **19.0 / 22.1**, a
+**9dp** inflate (`PILL_GROW_HEIGHT`), handover **0.92**, stretch **0.16**, squash **0.5**, a
+**drag** that resists at the ends and ticks across tabs, and the **white-lift** indicator
+(0.5 light / 0.14 dark). Everything is re-implemented in CSS/JS; no vendored or GPL code is
+copied.

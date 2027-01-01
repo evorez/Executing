@@ -246,6 +246,68 @@ def main() -> int:
               page.locator("#phone").get_attribute("data-dock") == "compact",
               page.locator("#phone").get_attribute("data-dock"))
 
+        # ---- 13. the BitChord pill: lift, interruption, drag ---------------
+        page.evaluate("() => { STUDIO.view='today'; STUDIO.selectedDay=REF.iso; "
+                      "STUDIO.dataset='typical'; buildStudio(); render(); }")
+        page.wait_for_timeout(300)
+        rest_h = page.evaluate("document.getElementById('lens').getBoundingClientRect().height")
+        page.locator('.tab[data-tab="more"]').click()
+        page.wait_for_timeout(90)
+        mid = page.evaluate("""() => { const l = document.getElementById('lens');
+            return { h: l.getBoundingClientRect().height, liftY: PILL.liftY,
+                     lifted: l.classList.contains('is-lifted'), t: l.style.transform }; }""")
+        check("pill: stands taller than the bar while lifted", mid["liftY"] > 0.05, str(mid))
+        check("pill: carries the lifted rim/shadow class", mid["lifted"] is True, str(mid))
+        check("pill: stretches along its travel", "scaleX(1." in mid["t"], mid["t"])
+        page.wait_for_timeout(900)
+        end = page.evaluate("""() => { const l = document.getElementById('lens');
+            return { liftY: PILL.liftY, lifted: l.classList.contains('is-lifted'),
+                     liftedClass: l.className }; }""")
+        check("pill: sits back down after landing", end["liftY"] < 0.02 and not end["lifted"], str(end))
+
+        page.locator('.tab[data-tab="today"]').click()
+        page.wait_for_timeout(70)
+        page.locator('.tab[data-tab="focus"]').click()
+        page.wait_for_timeout(40)
+        iv = page.evaluate("({ v: PILL.v, target: PILL.target, x: PILL.x })")
+        check("pill: re-tap mid-flight keeps its velocity", abs(iv["v"]) > 0.5 and iv["target"] == 2, str(iv))
+        page.wait_for_timeout(900)
+        check("pill: lands exactly on the second target",
+              abs(page.evaluate("PILL.x") - 2) < 1e-6, str(page.evaluate("PILL.x")))
+
+        page.locator('.tab[data-tab="today"]').click()
+        page.wait_for_timeout(700)
+        box = page.locator("#dockpill").bounding_box()
+        y = box["y"] + box["height"] / 2
+        x0 = box["x"] + 12
+        page.mouse.move(x0, y)
+        page.mouse.down()
+        for i in range(1, 13):
+            page.mouse.move(x0 + i * 30, y)
+            page.wait_for_timeout(12)
+        drag = page.evaluate("({ x: PILL.x, liftY: PILL.liftY, dragging: PILL.dragging })")
+        check("drag: the pill is carried by the finger", drag["x"] > 1.5, str(drag))
+        check("drag: the pill stays lifted while dragged", drag["liftY"] > 0.5, str(drag))
+        page.mouse.up()
+        page.wait_for_timeout(800)
+        landed = page.evaluate("({ view: STUDIO.view, x: PILL.x })")
+        check("drag: release settles on a tab and selects it",
+              abs(landed["x"] - round(landed["x"])) < 0.01 and landed["view"] != "today", str(landed))
+
+        page.locator('.tab[data-tab="today"]').click()
+        page.wait_for_timeout(700)
+        page.mouse.move(x0 + 60, y)
+        page.mouse.down()
+        for i in range(1, 11):
+            page.mouse.move(x0 + 60 - i * 40, y)
+            page.wait_for_timeout(12)
+        res = page.evaluate("PILL.x")
+        check("drag: resists past the first tab", res > -0.25, str(res))
+        page.mouse.up()
+        page.wait_for_timeout(700)
+        check("drag: snaps back to Today", page.evaluate("STUDIO.view") == "today",
+              page.evaluate("STUDIO.view"))
+
         check("no page errors", not errors, str(errors[:2]))
         browser.close()
 

@@ -6,7 +6,10 @@ Awaiting owner approval before anything moves into Compose.**
 ## What was built
 
 A single self-contained offline HTML file — nothing loads from the network, it opens from disk
-on a phone or a desktop:
+on a phone or a desktop. **Second pass:** the dock is now BitChord's liquid glass navbar
+(`NAV-DECISION.md`); everything else is unchanged.
+
+
 
 | File | What |
 |---|---|
@@ -14,9 +17,9 @@ on a phone or a desktop:
 | `prototype.html` | the readable source (fonts are injected by `build.py`) |
 | `build.py` | inlines the woff2 fonts → the single-file build |
 | `shoot.py` | renders the PNG set below |
-| `test_interactions.py` | 54 behavioural checks in headless chromium |
+| `test_interactions.py` | 65 behavioural checks in headless chromium |
 | `audit_targets.py` | 48dp touch-target audit at 360dp |
-| `renders/` | 23 PNGs (this folder is gitignored build output) |
+| `renders/` | 25 PNGs (this folder is gitignored build output) |
 
 ### Three views, both appearances
 
@@ -47,9 +50,15 @@ All eight are implemented and each is asserted by `test_interactions.py`:
    left-to-right strikethrough, row moving into `Completed`, undo pill floating above the dock.
 2. **Collapsing large title** — scroll past 46px: the large title fades/scale-shrinks, a frosted
    inline title with a hairline appears.
-3. **Dock lens** — tight inner lens slides on a per-frame spring (interruptible, keeps velocity
-   on a re-tap); the active glyph scales 1.0 → 1.08; the dock compacts on scroll-down and
-   restores after the scroll settles.
+3. **Dock** — **BitChord's liquid glass navbar** (owner instruction): a 62dp glass capsule
+   (`blur(8px) saturate(150%)`, `#FAFAFA`/`#121212` tint at 0.5/0.4, 0.5dp white 10% edge,
+   `Shadow.Default`), a white-lift selection pill (0.50 light / 0.14 dark), a pill that
+   **inflates 9dp past the bar** while it travels (lift springs 250, damping 19.0/22.1), sits
+   back down at 0.92 of the way, stretches 0.16 / squashes 0.5 with distance remaining, takes
+   a contact shadow + rim while lifted, is **interruptible** (retargets mid-flight with its
+   velocity), and can be **dragged** across the bar with resistance at the ends. The glyph
+   scales 1.0 → 1.08; the dock compacts on scroll-down. The detached "+" is the same glass
+   circle BitChord's standalone tab is. Details in `NAV-DECISION.md`.
 4. **"+"** — 0.92 press, sheet rises on a spring with a dim scrim, input takes focus.
 5. **Segmented thumb** — thumb glides, list crossfades in 160ms.
 6. **Chevron** — 0 ↔ −90° rotation with a clip/height collapse of the group body.
@@ -63,8 +72,8 @@ Motion touches only transform / opacity / clip / measured height. **No idle loop
 | Check | Result |
 |---|---|
 | `build.py` | 194 KB single file, 4 woff2 inlined |
-| `shoot.py` | **23 PNGs** — 3 widths (360/390/412dp) × light+dark, brief + organizer × light+dark, 4 extra datasets, focus, quick-add × light+dark, 1.3x font scale × light+dark, grayscale × 2 views × light+dark |
-| `test_interactions.py` | **54 passed, 0 failed** |
+| `shoot.py` | **25 PNGs** — 3 widths (360/390/412dp) × light+dark, brief + organizer × light+dark, 4 extra datasets, focus, quick-add × light+dark, **2 lifted-pill frames**, 1.3x font scale × light+dark, grayscale × 2 views × light+dark |
+| `test_interactions.py` | **65 passed, 0 failed** (incl. 13 for the BitChord pill) |
 | `audit_targets.py` | **156 interactive boxes at 360dp, 0 below the 48dp floor** |
 | Page errors | none |
 
@@ -84,6 +93,22 @@ Motion touches only transform / opacity / clip / measured height. **No idle loop
    leave 328px.
 8. The Overdue dataset showed no missed rows at the 16:00 fixture clock → the dataset now runs
    the same reference day with the clock at 21:30, so five rows are `MISSED`.
+
+### Dock rebuild (second pass — the BitChord glass bar)
+
+9. Pointer capture on `pointerdown` retargeted the click away from the tab and swallowed every
+   tab tap. Fixed: no capture until the finger has actually moved, plus a capture-phase click
+   guard that swallows the trailing click from a drag.
+10. A snap queued on `requestAnimationFrame` by `render()` clobbered a spring that had just
+    started in the same tick — the pill jumped instead of travelling. Fixed: the snap only runs
+    if nothing is in flight.
+11. Drag resistance was measured from a position that already contained the resistance, so the
+    pill could be pushed far past the first tab. Fixed: measured from where the finger went down,
+    clamped to 0.2 of a tab.
+12. Rest-state lens kept its contact shadow; BitChord sheds it on landing. Fixed: rim + shadow
+    live on `.is-lifted` only.
+13. The detached "+" was a filled blue button; BitChord's standalone tab is a circle of the same
+    glass. Fixed.
 
 ## Override Rules — every typo corrected
 

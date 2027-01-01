@@ -37,7 +37,7 @@
   --ease-lens: cubic-bezier(.32, 1.22, .55, 1);
 
   /* dock (§05) */
-  --capsule-h: 56px;
+  --capsule-h: 62px;   /* BitChord: TAB_ICON 28 + 2x6.5 pad + label => 62dp */
   --dock-gap: 10px;
   --fab: 56px;
 }
@@ -60,9 +60,14 @@ html[data-theme="light"] {
   --missed: #FF3B30;
   --partial: #FF9500;
   --ok: #34C759;
-  --dock-bg: rgba(255, 255, 255, .72);
-  --dock-rim: rgba(255, 255, 255, .85);
-  --dock-lens: rgba(0, 0, 0, .055);
+  /* BitChord liquid glass: surfaceTint #FAFAFA @ SURFACE_OPACITY .5,
+     glassIndicatorColor() white @ .5 on light, GLASS_EDGE white @ .10 */
+  --dock-bg: rgba(250, 250, 250, .50);
+  --dock-rim: rgba(255, 255, 255, .10);
+  --dock-lens: rgba(255, 255, 255, .50);
+  --tab-ink: #111111;
+  --dock-shadow: 0 4px 24px rgba(0, 0, 0, .10), 0 1px 2px rgba(0, 0, 0, .06);
+  --lens-shadow: 0 2px 12px rgba(0, 0, 0, .30);
   --sheet-bg: #FFFFFF;
   --scrim: rgba(0, 0, 0, .32);
   --pop-bg: rgba(255, 255, 255, .92);
@@ -87,9 +92,14 @@ html[data-theme="dark"] {
   --missed: #FF453A;
   --partial: #FF9F0A;
   --ok: #30D158;
-  --dock-bg: rgba(28, 28, 30, .70);
-  --dock-rim: rgba(255, 255, 255, .18);
-  --dock-lens: rgba(255, 255, 255, .11);
+  /* BitChord liquid glass, dark: surfaceTint #121212 @ .4, the indicator is a
+     faint white lift (DARK_INDICATOR_OPACITY .14), never a black scrim */
+  --dock-bg: rgba(18, 18, 18, .40);
+  --dock-rim: rgba(255, 255, 255, .10);
+  --dock-lens: rgba(255, 255, 255, .14);
+  --tab-ink: #F5F7FA;
+  --dock-shadow: 0 4px 24px rgba(0, 0, 0, .45), 0 1px 2px rgba(0, 0, 0, .35);
+  --lens-shadow: 0 2px 12px rgba(0, 0, 0, .45);
   --sheet-bg: #1C1C1E;
   --scrim: rgba(0, 0, 0, .5);
   --pop-bg: rgba(28, 28, 30, .94);
@@ -434,37 +444,70 @@ body[data-fs="big"] .row-main .row-meta { margin-left: 0; }
 .phone[data-dock="compact"] .dock { transform: translateY(2px) scale(.955); }
 .phone[data-rm="1"] .dock { transition: none; }
 
+/* --- BitChord liquid glass bar (GlassNavBar.kt / LiquidGlass.kt) ---------
+   blur 8dp, vibrancy 1 -> saturate(1 + .5) , SURFACE_OPACITY .4-.5 tint,
+   0.5dp white 10% edge, Shadow.Default (r 24dp, y 4dp, black 10%). The
+   blur runs at a third of full resolution in Compose; CSS has no such dial,
+   so the radius is the visible carry-over rather than the cost model. */
 .dock-pill {
   position: relative; flex: 1 1 auto; height: var(--capsule-h);
   display: grid; grid-template-columns: repeat(4, 1fr); align-items: stretch;
   border-radius: 99px; background: var(--dock-bg);
-  backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%);
-  box-shadow: var(--shadow-dock), inset 0 .5px 0 var(--dock-rim);
+  backdrop-filter: blur(8px) saturate(150%); -webkit-backdrop-filter: blur(8px) saturate(150%);
+  border: .5px solid var(--dock-rim);
+  box-shadow: var(--dock-shadow), inset 0 .5px 0 rgba(255, 255, 255, .40);
   isolation: isolate;
 }
+/* where the platform has no backdrop blur: the same surface, opaque */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme="light"] .dock-pill { background: #FAFAFA; }
+  html[data-theme="dark"]  .dock-pill { background: #161618; }
+}
+/* the lifted pill: a lens clear of the bar while it travels, carrying the
+   white-lift fill, a rim and a 12dp/2dp contact shadow that it sheds on
+   landing (GlassSelectionPill: LENS 12dp, PILL_SHADOW radius 12dp y 2dp) */
 .dock-lens {
-  position: absolute; top: 4px; bottom: 4px; left: 4px; border-radius: 99px;
-  background: var(--dock-lens); border: .5px solid var(--dock-rim);
-  will-change: transform, width;
+  position: absolute; top: 4px; left: 0; height: calc(var(--capsule-h) - 8px); border-radius: 99px;
+  background: var(--dock-lens);
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  will-change: transform, width, box-shadow;
+  transform-origin: center center;
+  transition: box-shadow 170ms ease;
+}
+/* lifted: the pill carries a contact shadow and a bright rim, both shed as it
+   lands — the same in/out the Compose pill runs on its glassPresence */
+.phone:not([data-rm="1"]) .dock-lens.is-lifted,
+.dock-lens.is-lifted {
+  box-shadow: var(--lens-shadow), inset 0 .5px 0 rgba(255, 255, 255, .55);
 }
 .tab {
   position: relative; border: 0; background: none; font-family: inherit; cursor: pointer;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: var(--text-3); padding: 0; z-index: 1; border-radius: 99px;
-  transition: color var(--dur-2) ease;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  /* glassContentColor(): black on light, white on dark; unselected at 65% */
+  color: var(--tab-ink); opacity: .65; padding: 0; z-index: 1; border-radius: 99px;
+  transition: opacity var(--dur-2) ease;
 }
-.tab .tab-ic { display: grid; place-items: center; transition: transform var(--dur-2) var(--ease-snappy); }
-.tab .tab-lbl { font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .1px; }
-.tab[aria-selected="true"] { color: var(--accent); }
+.tab .tab-ic { display: grid; place-items: center; transition: transform 280ms cubic-bezier(.34, 1.32, .64, 1); }
+.tab .tab-lbl { font-size: calc(10.5px * var(--fs, 1)); font-weight: 600; letter-spacing: .5px; }
+.tab[aria-selected="true"] { opacity: 1; }
 .tab[aria-selected="true"] .tab-ic { transform: scale(1.08); }
 .phone[data-rm="1"] .tab, .phone[data-rm="1"] .tab .tab-ic { transition: none; }
+.phone[data-rm="1"] .dock-lens { transition: none; box-shadow: none !important; }
 
 .fab {
   position: relative; flex: none; width: var(--fab); height: var(--fab); border-radius: 99px;
-  border: 0; background: var(--accent); color: var(--accent-ink); cursor: pointer;
+  /* BitChord's standalone tab is a circle of the same liquid glass, not a
+     filled button: same tint, same blur, same 0.5dp edge, same Shadow.Default */
+  border: .5px solid var(--dock-rim);
+  background: var(--dock-bg); color: var(--tab-ink); cursor: pointer;
+  backdrop-filter: blur(8px) saturate(150%); -webkit-backdrop-filter: blur(8px) saturate(150%);
   display: grid; place-items: center;
-  box-shadow: 0 8px 22px rgba(0, 122, 255, .34), inset 0 .5px 0 rgba(255,255,255,.45);
+  box-shadow: var(--dock-shadow), inset 0 .5px 0 rgba(255, 255, 255, .40);
   transition: transform var(--dur-fast) var(--ease-snappy);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme="light"] .fab { background: #FAFAFA; }
+  html[data-theme="dark"]  .fab { background: #161618; }
 }
 .fab:active { transform: scale(.92); }
 .phone[data-rm="1"] .fab { transition: none; }
@@ -1155,62 +1198,244 @@ function renderDock() {
       <span class="tab-ic">${icon(t.icon, 22, t.key === active ? 2 : 1.75)}</span>
       <span class="tab-lbl">${t.label}</span>
     </button>`).join('');
-  requestAnimationFrame(() => positionLens(false));
+  wirePillDrag();
+  if (STUDIO.rm) positionLens(false);
+  else requestAnimationFrame(() => { if (!PILL.running) positionLens(false); });
 }
 
-/* ---- lens spring: BitChord's GlassSpring is (ζ .72, k 320) for the
-   indicator travel. We integrate it per-frame so a re-tap mid-flight keeps
-   its velocity, exactly like the Compose spring does. --------------------- */
-const LENS = { x: 0, v: 0, target: 0, w: 0, running: false };
-const SPRING = { dampingRatio: 0.72, stiffness: 320 };   // BitChord GlassSpring
+/* a tab was chosen: render, then let the pill spring there from wherever it is */
+function selectTab(key, viaDrag) {
+  const next = key === 'today' ? 'today' : key === 'plan' ? 'brief' : key;
+  const nextIdx = Math.max(0, TABS.findIndex(t => t.key === key));
+  const fromX = viaDrag ? PILL.x : PILL.idx;
+  STUDIO.view = next;
+  STUDIO.selectedDay = REF.iso;
+  STUDIO.popOpen = false;
+  document.getElementById('scroll').scrollTop = 0;
+  render();
+  PILL.from = fromX;
+  PILL.target = nextIdx;
+  PILL.x = fromX;
+  PILL.v = 0;
+  if (STUDIO.rm) {
+    PILL.x = nextIdx; PILL.target = nextIdx;
+    PILL.liftTarget = 0; PILL.liftX = 0; PILL.liftY = 0;
+    paintPill();
+    return;
+  }
+  PILL.liftTarget = 1;
+  paintPill();
+  runPill();
+}
+
+/* ---- the selection pill: BitChord's GlassSelectionPill -------------------
+   Travel is a damped spring stepped per frame (TRAVEL_STIFFNESS 280,
+   TRAVEL_DAMPING 31.4), so a tap mid-flight retargets from the current
+   position *and velocity* rather than restarting. The pill is lifted for the
+   whole journey: it stands tall past the bar (PILL_GROW_HEIGHT 9dp, on the
+   under-damped lift springs LIFT_STIFFNESS 250, damping x 19.0 / y 22.1) and
+   sits back down where it lands. While it is behind its target it stretches
+   along the direction of travel and squashes in height (STRETCH .16,
+   SQUASH .5 — the same pair the plain bar uses).
+   A horizontal drag is the same lift held open by a finger: it resists past
+   the ends, ticks across tab boundaries, and settles on release. */
+const PILL = {
+  x: 0, v: 0, target: 0, from: 0,
+  liftX: 0, liftVx: 0, liftY: 0, liftVy: 0, liftTarget: 0,
+  idx: 0, tabW: 0,
+  dragging: false, dragStartX: 0, dragStartPx: 0, dragMoved: false,
+  running: false,
+};
+const PILL_PHYS = {
+  TRAVEL_STIFFNESS: 280.0, TRAVEL_DAMPING: 31.4,
+  LIFT_STIFFNESS: 250.0, LIFT_DAMPING_X: 19.0, LIFT_DAMPING_Y: 22.1,
+  GROW_HEIGHT: 9,          // PILL_GROW_HEIGHT, dp
+  HANDOVER_START: 0.92,
+  STRETCH: 0.16, SQUASH: 0.5,
+};
 const CAPSULE_PAD = 4;
 
-function lensGeometry() {
+function pillEl() { return document.getElementById('lens'); }
+
+function pillGeometry() {
   const pill = document.getElementById('dockpill');
   if (!pill) return null;
-  const tabs = pill.querySelectorAll('.tab');
-  if (!tabs.length) return null;
-  const w = pill.clientWidth;
-  const tabW = w / tabs.length;
-  return { tabW, pillW: w };
+  const n = pill.querySelectorAll('.tab').length || 1;
+  return { tabW: pill.clientWidth / n, pillW: pill.clientWidth, n };
+}
+
+function pillLanded() {
+  const span = PILL.target - PILL.from;
+  const done = Math.abs(span) < 1e-9 ? 1 : 1 - Math.abs(PILL.target - PILL.x) / Math.abs(span);
+  return done >= PILL_PHYS.HANDOVER_START || (Math.abs(PILL.v) < 0.02 && Math.abs(PILL.target - PILL.x) < 0.004);
+}
+
+function paintPill() {
+  const lens = pillEl();
+  if (!lens) return;
+  const lifted = PILL.lifting || PILL.dragging || PILL.liftY > 0.02;
+  lens.classList.toggle('is-lifted', lifted);
+  const restW = Math.max(0, PILL.tabW - CAPSULE_PAD * 2);
+  const grow = PILL.liftY * PILL_PHYS.GROW_HEIGHT;
+  const w = restW + PILL.liftX * PILL_PHYS.GROW_HEIGHT * 0.6;
+  const h = lens.parentElement
+    ? (lens.parentElement.clientHeight - 8) + grow
+    : 54 + grow;
+
+  /* how far behind its target the pill is: 0 at rest, ->1 in the middle of a
+     trip. The stretch is a function of this and nothing else. */
+  const remaining = Math.abs(PILL.target - PILL.x);
+  const stretch = PILL.dragging ? 0 : Math.min(1, remaining) * PILL_PHYS.STRETCH;
+
+  const x = PILL.x * PILL.tabW + (PILL.tabW - w) / 2;
+  lens.style.width = w.toFixed(2) + 'px';
+  lens.style.height = h.toFixed(2) + 'px';
+  lens.style.top = (4 - grow / 2).toFixed(2) + 'px';
+  lens.style.bottom = 'auto';
+  lens.style.transform =
+    `translateX(${x.toFixed(2)}px) scaleX(${(1 + stretch).toFixed(4)}) scaleY(${(1 - stretch * PILL_PHYS.SQUASH).toFixed(4)})`;
+}
+
+function stepPill(dt) {
+  const n = 6, h = dt / n;
+  for (let i = 0; i < n; i++) {
+    const af = -PILL_PHYS.TRAVEL_STIFFNESS * (PILL.x - PILL.target) - PILL_PHYS.TRAVEL_DAMPING * PILL.v;
+    PILL.v += af * h; PILL.x += PILL.v * h;
+
+    const lx = -PILL_PHYS.LIFT_STIFFNESS * (PILL.liftX - PILL.liftTarget) - PILL_PHYS.LIFT_DAMPING_X * PILL.liftVx;
+    PILL.liftVx += lx * h; PILL.liftX += PILL.liftVx * h;
+
+    const ly = -PILL_PHYS.LIFT_STIFFNESS * (PILL.liftY - PILL.liftTarget) - PILL_PHYS.LIFT_DAMPING_Y * PILL.liftVy;
+    PILL.liftVy += ly * h; PILL.liftY += PILL.liftVy * h;
+  }
+
+  /* the lift is released once the pill has landed (HANDOVER_START) */
+  if (PILL.liftTarget > 0 && pillLanded()) { PILL.liftTarget = 0; PILL.lifting = false; }
+
+  const settled = Math.abs(PILL.target - PILL.x) < 0.0015 && Math.abs(PILL.v) < 0.02
+    && Math.abs(PILL.liftTarget - PILL.liftX) < 0.002 && Math.abs(PILL.liftVx) < 0.05
+    && Math.abs(PILL.liftTarget - PILL.liftY) < 0.002 && Math.abs(PILL.liftVy) < 0.05;
+  return settled;
+}
+
+function runPill() {
+  if (PILL.running) return;
+  PILL.running = true;
+  let last = performance.now();
+  const tick = (now) => {
+    if (PILL.dragging) { PILL.running = false; return; }
+    const dt = Math.min(0.032, (now - last) / 1000);
+    last = now;
+    const settled = stepPill(dt);
+    paintPill();
+    if (settled && !PILL.dragging) {
+      PILL.x = PILL.target; PILL.v = 0;
+      PILL.liftX = 0; PILL.liftVx = 0; PILL.liftY = 0; PILL.liftVy = 0;
+      PILL.lifting = false;
+      PILL.running = false;
+      paintPill();
+      return;
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
 }
 
 function positionLens(animate) {
-  const geo = lensGeometry();
-  const lens = document.getElementById('lens');
-  if (!geo || !lens) return;
+  const geo = pillGeometry();
+  if (!geo || !pillEl()) return;
+  PILL.tabW = geo.tabW;
   const active = VIEW_TAB[STUDIO.view] || 'today';
   const idx = Math.max(0, TABS.findIndex(t => t.key === active));
-  const width = geo.tabW - CAPSULE_PAD * 2;
-  lens.style.width = width + 'px';
-  const target = idx * geo.tabW + CAPSULE_PAD;
-  LENS.w = width;
-  LENS.target = target;
+  PILL.idx = idx;
+
   if (!animate || STUDIO.rm) {
-    LENS.x = target; LENS.v = 0;
-    lens.style.transform = `translateX(${target}px)`;
+    PILL.x = idx; PILL.v = 0; PILL.target = idx; PILL.from = idx;
+    PILL.liftX = 0; PILL.liftVx = 0; PILL.liftY = 0; PILL.liftVy = 0; PILL.liftTarget = 0;
+    paintPill();
     return;
   }
-  /* start the integrator from wherever it is (interruptible) */
-  if (!LENS.running) {
-    LENS.running = true;
-    let last = performance.now();
-    const step = (now) => {
-      const dt = Math.min(0.032, (now - last) / 1000); last = now;
-      const sub = 4, h = dt / sub;
-      for (let i = 0; i < sub; i++) {
-        const f = -SPRING.stiffness * (LENS.x - LENS.target) - 2 * SPRING.dampingRatio * Math.sqrt(SPRING.stiffness) * LENS.v;
-        LENS.v += f * h; LENS.x += LENS.v * h;
-      }
-      const l = document.getElementById('lens');
-      if (l) l.style.transform = `translateX(${LENS.x.toFixed(2)}px)`;
-      const settled = Math.abs(LENS.x - LENS.target) < 0.35 && Math.abs(LENS.v) < 4;
-      if (settled) { LENS.x = LENS.target; LENS.v = 0; LENS.running = false;
-        if (l) l.style.transform = `translateX(${LENS.target}px)`; return; }
-      requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
+  /* keep the velocity only if the pill is already in flight */
+  PILL.from = PILL.x;
+  PILL.target = idx;
+  PILL.liftTarget = 1;
+  PILL.lifting = true;
+  runPill();
+}
+
+/* ---- drag: the same lift, held open by a finger ------------------------- */
+function wirePillDrag() {
+  const pill = document.getElementById('dockpill');
+  if (!pill) return;
+  if (pill.__wired) return;
+  pill.__wired = true;
+
+  let captured = false;
+
+  pill.addEventListener('pointerdown', (e) => {
+    const tab = e.target.closest('.tab');
+    if (!tab && e.target !== pill) return;
+    PILL.dragging = true; PILL.dragMoved = false;
+    PILL.dragStartX = e.clientX;
+    PILL.dragStartPx = PILL.x * PILL.tabW;
+    PILL.dragTab = tab ? tab.dataset.tab : null;
+    PILL.liftTarget = 1;
+    PILL.lifting = true;
+    captured = false;
+    /* no pointer capture on downs: capturing here would retarget the click
+       away from the tab and swallow an ordinary tap */
+  });
+
+  pill.addEventListener('pointermove', (e) => {
+    if (!PILL.dragging) return;
+    const dx = e.clientX - PILL.dragStartX;
+    if (!PILL.dragMoved) {
+      if (Math.abs(dx) <= 4) return;
+      PILL.dragMoved = true;
+      if (!captured) { try { pill.setPointerCapture(e.pointerId); captured = true; } catch (_) {} }
+    }
+    let units = (PILL.dragStartPx + dx) / PILL.tabW - PILL.idx;
+    const lo = -PILL.idx, hi = (TABS.length - 1) - PILL.idx;
+    if (units < lo) units = lo + (units - lo) * 0.2;
+    if (units > hi) units = hi + (units - hi) * 0.2;
+    units = Math.max(lo - 0.2, Math.min(hi + 0.2, units));
+    PILL.target = PILL.idx + units;
+    PILL.x = PILL.target;
+    PILL.v = 0;
+    /* the lift follows the finger */
+    PILL.liftX += (1 - PILL.liftX) * 0.35;
+    PILL.liftY += (1 - PILL.liftY) * 0.35;
+    paintPill();
+  });
+
+  const end = (e) => {
+    if (!PILL.dragging) return;
+    PILL.dragging = false;
+    const wasDrag = PILL.dragMoved;
+    PILL.dragMoved = false;
+    if (captured) { try { pill.releasePointerCapture(e.pointerId); } catch (_) {} captured = false; }
+    if (!wasDrag) return;            // a plain tap goes to the tab's click handler
+    const landed = Math.max(0, Math.min(TABS.length - 1, Math.round(PILL.x)));
+    const tab = TABS[landed];
+    PILL.from = PILL.x;
+    PILL.target = landed;
+    PILL.liftTarget = 1;
+    PILL.lifting = true;
+    /* a drag that lands on a tab selects it, and the click it leaves behind
+       must not select the tab it started on */
+    PILL.suppressClickUntil = performance.now() + 350;
+    if (tab) selectTab(tab.key, true);
+  };
+  pill.addEventListener('pointerup', end);
+  pill.addEventListener('pointercancel', end);
+
+  /* swallow the trailing click from a drag before the tab handler sees it */
+  pill.addEventListener('click', (e) => {
+    if (performance.now() < (PILL.suppressClickUntil || 0)) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  }, true);
 }
 
 /* ---- week-strip selection circle (§06.7) -------------------------------- */
@@ -1364,13 +1589,7 @@ document.addEventListener('click', (e) => {
       break;
     }
     case 'tab': {
-      const tab = el.dataset.tab;
-      STUDIO.view = tab === 'today' ? 'today' : tab === 'plan' ? 'brief' : tab;
-      STUDIO.selectedDay = REF.iso;
-      STUDIO.popOpen = false;
-      document.getElementById('scroll').scrollTop = 0;
-      render();
-      requestAnimationFrame(() => positionLens(true));
+      selectTab(el.dataset.tab, false);
       break;
     }
     case 'nav': {

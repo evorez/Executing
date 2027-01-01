@@ -82,6 +82,31 @@ def main() -> None:
             page.wait_for_timeout(240)
             shot(page, f"dataset_{key}_390dp_dark")
 
+        # ---------- the lifted pill, frozen mid-flight ----------
+        # BitChord inflates the selection pill past the bar while it travels;
+        # the lens is frozen here at 40% of the trip so the state is visible.
+        for theme in ("light", "dark"):
+            page.evaluate(
+                """(theme) => {
+                    STUDIO.theme = theme; STUDIO.dataset = 'typical';
+                    STUDIO.view = 'today'; STUDIO.selectedDay = REF.iso;
+                    buildStudio(); render();
+                    /* renderDock queues a snap on the next frame; freeze after it */
+                    return new Promise(res => requestAnimationFrame(() => requestAnimationFrame(() => {
+                        PILL.running = false;
+                        PILL.lifting = true; PILL.liftTarget = 1;
+                        PILL.from = 0; PILL.target = 1; PILL.x = 0.42; PILL.v = 0;
+                        PILL.liftX = 1; PILL.liftY = 1;
+                        paintPill();
+                        res(true);
+                    })));
+                }""",
+                theme,
+            )
+            page.wait_for_timeout(220)
+            shot(page, f"dock_lift_390dp_{theme}")
+            page.evaluate("() => { PILL.lifting = false; PILL.liftTarget = 0; PILL.liftX = 0; PILL.liftY = 0; PILL.x = 0; PILL.target = 0; paintPill(); }")
+
         # ---------- focus view ----------
         page.evaluate("""() => { STUDIO.theme='dark'; STUDIO.dataset='typical';
             STUDIO.view='focus'; STUDIO.focusId='recall'; buildStudio(); render(); }""")

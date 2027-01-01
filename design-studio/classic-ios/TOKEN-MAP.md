@@ -21,9 +21,10 @@ implemented**; Phase 1 is the HTML prototype only.
 | `--missed` | `#FF3B30` | `#FF453A` | missed ring / meta |
 | `--partial` | `#FF9500` | `#FF9F0A` | partial ring / meta |
 | `--ok` | `#34C759` | `#30D158` | all-done dot in the Organizer |
-| `--dock-bg` | `rgba(255,255,255,.72)` | `rgba(28,28,30,.70)` | dock capsule tint |
-| `--dock-rim` | `rgba(255,255,255,.85)` | `rgba(255,255,255,.18)` | 1dp specular rim, `inset 0 .5px` |
-| `--dock-lens` | `rgba(0,0,0,.055)` | `rgba(255,255,255,.11)` | inner selection lens |
+| `--dock-bg` | `rgba(250,250,250,.50)` | `rgba(18,18,18,.40)` | BitChord glass: `#FAFAFA` / `#121212` at `SURFACE_OPACITY` 0.5 / 0.4 |
+| `--dock-rim` | `rgba(255,255,255,.10)` | `rgba(255,255,255,.10)` | `GLASS_EDGE_WIDTH 0.5dp`, `GLASS_EDGE_COLOR` white 10% |
+| `--dock-lens` | `rgba(255,255,255,.50)` | `rgba(255,255,255,.14)` | `glassIndicatorColor()` — white lift in both themes |
+| `--tab-ink` | `#111111` | `#F5F7FA` | `glassContentColor()`; unselected at 65% |
 | `--scrim` | `rgba(0,0,0,.32)` | `rgba(0,0,0,.50)` | sheet dim |
 | `--pop-bg` | `rgba(255,255,255,.92)` | `rgba(28,28,30,.94)` | overflow popover, undo pill |
 
@@ -58,8 +59,14 @@ the way the 1.3x render shows — that is the one visual requirement the Compose
 | `--dur-3` | `340ms` | collapse, sheet rise, lens settle |
 | `--ease-snappy` | `cubic-bezier(.34,1.28,.64,1)` | press/expand feedback |
 | `--ease-fluid` | `cubic-bezier(.22,1,.36,1)` | collapse, sheet |
-| dock lens spring | **ζ 0.72, k 320** (BitChord `GlassSpring`) | `LENS` integrator |
+| pill travel spring | **k 280, c 31.4** (BitChord `TRAVEL_STIFFNESS/DAMPING`) | `PILL_PHYS`, `stepPill()` |
+| pill lift springs | **k 250, c 19.0 (x) / 22.1 (y)**, grow 9dp, handover 0.92 | `PILL_PHYS` |
+| pill deformation | `STRETCH 0.16`, `SQUASH 0.5` (distance-based) | `paintPill()` |
 | week-circle spring | **ζ 0.82, k 420** | `WEEKLENS` integrator |
+
+The dock no longer uses `GlassSpring` (ζ .72, k 320) for travel: that is the *plain*
+`FloatingBottomBar`'s spring. The glass bar the owner asked for runs `GlassSelectionPill`,
+whose travel spring is 280 / 31.4 and whose lift is a second pair of springs.
 
 Spec §06 also names fluid 0.85/340 and snappy 0.78/520; the prototype's CSS durations stand in
 for those on the non-spring transitions. In Compose they become three `SpringSpec`s plus these
@@ -84,8 +91,10 @@ Compose does this properly with `SharedTransitionScope`; the HTML stands in for 
 
 ## Compose-side decisions the prototype cannot show
 
-- **API 31+**: real backdrop blur. **API 30− / low-end / reduced transparency**: the solid
-  `--dock-bg` at full alpha, no `backdrop-filter`.
+- **API 31+**: real backdrop blur + saturation. **API 33+**: the lens refraction. **API 30− /
+  low-end / reduced transparency**: solid fill, no blur (`@supports` fallback in the prototype).
+  BitChord also has a `glassPerformance` mode that frosts without the lens — same surface, no
+  refraction.
 - `?fs=1.3` reflow → `LocalDensity.fontScale`; rows must stack title/meta exactly as rendered.
 - Haptics on completion and tab change.
 - The real clock (the prototype pins Friday 1 Jan 2027 16:00).
