@@ -1643,4 +1643,31 @@
     <string name="ui_this_week">This Week</string>
     <string name="ui_30_days">30 Days</string>
     <string name="ui_90_days">90 Days</string>
+
+    <!-- Phase 02 rebuilt homes -->
+    <string name="ui_today_s_title_placeholder">Today</string>
+    <string name="ui_today_s_nothing_planned">Nothing planned for today</string>
+    <string name="ui_home_all_done">All done</string>
+    <string name="ui_home_done_of">%1$s of %2$s complete</string>
+    <string name="ui_home_day_streak">%1$s day streak</string>
+    <string name="ui_home_min_of">%1$s of %2$s min</string>
+    <string name="ui_home_missed">Missed</string>
+    <string name="ui_home_time_dial">Time Dial</string>
+    <string name="ui_home_habit_matrix">Habit Matrix</string>
+    <string name="ui_home_today_agenda">Today\'s Agenda</string>
+    <string name="ui_home_reflection">Reflection</string>
+    <string name="ui_home_week_of">Week of %1$s</string>
+    <string name="ui_home_hours">Hours</string>
+    <string name="ui_home_done">Done</string>
+    <string name="ui_home_left">Left</string>
+    <string name="ui_home_streak">Streak</string>
+    <string name="ui_home_planned">Planned</string>
+    <string name="ui_home_completed">Completed</string>
+    <string name="ui_home_inspect_day">Inspect day %1$s</string>
+    <string name="a11y_home_time_dial">Time dial: %1$s percent of today complete</string>
+    <string name="a11y_home_matrix_cell">%1$s on %2$s: %3$s</string>
+    <string name="a11y_home_open_ring">Open today\'s progress</string>
+    <string name="a11y_home_morning">Morning</string>
+    <string name="a11y_home_evening">Evening</string>
+    <string name="ui_home_customize_widgets">Customize home</string>
 </resources>

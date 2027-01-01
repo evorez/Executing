@@ -1596,4 +1596,32 @@
     <string name="smart_paste_analyzing">تجزیہ ہو رہا ہے…</string>
     <string name="a11y_website">Evorez ویب سائٹ</string>
     <string name="backup_restore_skipped_items">بحالی مکمل ہوئی، %1$d آئٹمز چھوڑ دیے گئے — لاگز دیکھیں۔</string>
+
+    <!-- Phase 02 rebuilt homes -->
+    <string name="ui_today_s_title_placeholder">آج</string>
+    <string name="ui_today_s_nothing_planned">آج کے لیے کچھ طے نہیں</string>
+    <string name="ui_home_all_done">سب مکمل</string>
+    <string name="ui_home_done_of">%2$s میں سے %1$s مکمل</string>
+    <string name="ui_home_day_streak">%1$s دن کا تسلسل</string>
+    <string name="ui_home_min_of">%2$s میں سے %1$s منٹ</string>
+    <string name="ui_home_missed">چھوٹ گیا</string>
+    <string name="ui_home_time_dial">وقت کا ڈائل</string>
+    <string name="ui_home_habit_matrix">عادت میٹرکس</string>
+    <string name="ui_home_today_agenda">آج کا ایجنڈا</string>
+    <string name="ui_home_reflection">غور و فکر</string>
+    <string name="ui_home_week_of">%1$s کا ہفتہ</string>
+    <string name="ui_home_hours">گھنٹے</string>
+    <string name="ui_home_score">اسکور</string>
+    <string name="ui_home_done">مکمل</string>
+    <string name="ui_home_left">باقی</string>
+    <string name="ui_home_streak">تسلسل</string>
+    <string name="ui_home_planned">طے شدہ</string>
+    <string name="ui_home_completed">مکمل شدہ</string>
+    <string name="ui_home_inspect_day">%1$s کا دن دیکھیں</string>
+    <string name="a11y_home_time_dial">وقت کا ڈائل: آج کا %1$s فیصد مکمل</string>
+    <string name="a11y_home_matrix_cell">%2$s پر %1$s: %3$s</string>
+    <string name="a11y_home_open_ring">آج کی پیش رفت کھولیں</string>
+    <string name="a11y_home_morning">صبح</string>
+    <string name="a11y_home_evening">شام</string>
+    <string name="ui_home_customize_widgets">ہوم حسب ضرورت بنائیں</string>
 </resources>

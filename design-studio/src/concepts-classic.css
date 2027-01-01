@@ -1,0 +1,109 @@
+/* ==========================================================================
+   CLASSIC — Apple-native elegance
+   ========================================================================== */
+
+.cls-head { padding-top: 10px; }
+.cls-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.cls-avatar {
+  width: 48px; height: 48px; border-radius: 99px; border: 0; cursor: pointer;
+  background: var(--accent-soft); color: var(--accent); font: inherit; font-weight: 700;
+  font-size: 13px; display: grid; place-items: center; margin: -6px -6px 0 0;
+}
+
+/* week strip */
+.cls-week {
+  display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin-top: 18px;
+  align-items: stretch; min-height: 72px;
+}
+.cls-day {
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  background: none; border: 0; font: inherit; cursor: pointer; padding: 8px 0 10px;
+  border-radius: 14px; min-height: 62px; color: var(--fg-2);
+  transition: background var(--dur-1) var(--ease-out);
+}
+.cls-day:active { background: var(--surface-2); }
+.cls-day-letter { font-size: 10.5px; font-weight: 600; letter-spacing: .04em; color: var(--fg-3); text-transform: uppercase; }
+.cls-day-num {
+  width: 32px; height: 32px; border-radius: 99px; display: grid; place-items: center;
+  font-size: 15px; font-weight: 600; color: var(--fg);
+}
+.cls-day.is-sel .cls-day-num { background: var(--accent); color: var(--accent-ink); }
+.cls-day.is-sel .cls-day-letter { color: var(--accent); }
+.cls-day.is-today .cls-day-num { color: var(--accent); }
+.cls-day.is-sel.is-today .cls-day-num { color: var(--accent-ink); }
+
+/* summary line */
+.cls-summary { display: flex; align-items: baseline; gap: 10px; margin-top: 22px; }
+.cls-summary-num { font-size: 30px; font-weight: 700; letter-spacing: -.03em; color: var(--fg); }
+.cls-summary-text { font-size: 13.5px; color: var(--fg-2); font-weight: 500; }
+
+/* grouped list — no cards, just a soft surface with hairline separators */
+.cls-list { display: flex; flex-direction: column; }
+.cls-list .act { border-bottom: 1px solid var(--line-2); }
+.cls-list .act:last-child { border-bottom: 0; }
+.cls-list--done .row-title { color: var(--fg-3); }
+
+/* daily brief */
+.cls-brief-card {
+  margin-top: 18px; padding: 20px; border-radius: 20px; background: var(--surface);
+  box-shadow: var(--shadow); border: 1px solid var(--line-2);
+}
+.cls-brief-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.cls-brief-title { font-size: 21px; font-weight: 700; letter-spacing: -.02em; margin-top: 8px; }
+.cls-brief-meta { font-size: 13px; color: var(--fg-2); margin-top: 4px; }
+.cls-brief-actions { display: flex; gap: 8px; margin-top: 16px; }
+.cls-brief-actions .btn { min-height: 48px; padding: 10px 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; }
+
+/* timeline */
+.cls-timeline { display: flex; flex-direction: column; }
+.cls-tl-item { display: grid; grid-template-columns: 52px 14px 1fr 44px; gap: 10px; align-items: start; padding: 6px 0 12px; }
+.cls-tl-time { font-size: 11.5px; font-weight: 600; color: var(--fg-3); padding-top: 3px; }
+.cls-tl-rail { position: relative; display: flex; justify-content: center; padding-top: 7px; }
+.cls-tl-rail::before {
+  content: ''; position: absolute; top: 14px; bottom: -18px; width: 1.5px; background: var(--line);
+}
+.cls-tl-item:last-child .cls-tl-rail::before { display: none; }
+.cls-tl-dot { width: 9px; height: 9px; border-radius: 99px; background: var(--fg-3); position: relative; z-index: 1; }
+.cls-tl-item[data-state="COMPLETED"] .cls-tl-dot { background: var(--done); }
+.cls-tl-item[data-state="MISSED"] .cls-tl-dot { background: var(--missed); }
+.cls-tl-item[data-state="INTENTIONALLY_SKIPPED"] .cls-tl-dot { background: var(--skipped); }
+.cls-tl-item[data-state="PARTIALLY_COMPLETED"] .cls-tl-dot { background: var(--partial); }
+.cls-tl-title { font-size: 15.5px; font-weight: 500; color: var(--fg); }
+.cls-tl-item[data-state="COMPLETED"] .cls-tl-title { color: var(--fg-3); }
+.cls-tl-sub { font-size: 12px; color: var(--fg-3); margin-top: 2px; }
+.cls-tl-item .check { margin: -8px -6px -8px 0; }
+
+/* organizer */
+.cls-coll-tools { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.cls-collection {
+  background: var(--surface); border: 1px solid var(--line-2); border-radius: 18px;
+  box-shadow: var(--shadow); overflow: hidden;
+}
+.cls-col-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line-2); }
+.cls-col-row:last-child { border-bottom: 0; }
+.cls-col-info { flex: 1; min-width: 0; }
+.cls-col-title { font-size: 15px; font-weight: 500; }
+.cls-col-sub { font-size: 12px; color: var(--fg-3); margin-top: 1px; }
+.cls-col-row[data-state="COMPLETED"] .cls-col-title { color: var(--fg-3); }
+.cls-coll-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cls-coll-footer span { font-size: 12.5px; color: var(--fg-3); }
+
+.cls-empty { padding-top: 60px; text-align: center; }
+.cls-empty .empty-art { margin: 0 auto 16px; }
+.cls-empty .empty-note { max-width: 240px; margin: 10px auto 0; }
+.cls-empty .btn { margin-left: auto; margin-right: auto; }
+
+/* CONCEPT B/B + concept C specific: keep nav clear of the last row */
+.phone[data-variant="classic"] .app-scroll { padding-bottom: 148px; }
+
+/* app-level chip (never reuse the studio-chrome .chipbtn inside the phone) */
+.cls-chip {
+  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 12.5px;
+  font-weight: 600; color: var(--fg-2); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 99px; padding: 9px 13px; cursor: pointer; min-height: 48px;
+}
+.cls-chip:active { transform: scale(.97); }
+.cls-chip--accent { color: var(--accent); border-color: transparent; background: var(--accent-soft); }
+
+/* the week strip gives every day a full-height column hit area */
+.cls-day { width: 100%; min-height: 68px; }

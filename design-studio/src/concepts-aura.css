@@ -1,0 +1,193 @@
+/* ==========================================================================
+   AURA — Cinematic serenity
+   ========================================================================== */
+
+.aura-scroll { padding-bottom: 150px; }
+
+/* hero landscape */
+.aura-hero { position: relative; height: 330px; overflow: hidden; }
+.aura-land { width: 100%; height: 100%; display: block; }
+.aura-hero-text {
+  position: absolute; left: 22px; right: 22px; bottom: 22px; z-index: 2;
+}
+.aura-hero-eyebrow {
+  font-family: var(--font-body); font-size: 10.5px; font-weight: 600; letter-spacing: .14em;
+  text-transform: uppercase; color: rgba(255, 255, 255, .82);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, .35);
+}
+.phone[data-mode="light"] .aura-hero-eyebrow { color: rgba(30, 30, 40, .62); text-shadow: none; }
+.aura-hero-title {
+  font-family: var(--font-display); font-size: 34px; font-weight: 600; letter-spacing: -.02em;
+  line-height: 1.06; margin: 6px 0 0; color: #fff;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, .42);
+}
+.phone[data-mode="light"] .aura-hero-title { color: #1a1814; text-shadow: none; }
+.aura-hero-sub {
+  font-family: var(--font-body); font-size: 13px; color: rgba(255, 255, 255, .86);
+  margin: 6px 0 0; text-shadow: 0 1px 14px rgba(0, 0, 0, .4);
+}
+.phone[data-mode="light"] .aura-hero-sub { color: rgba(26, 24, 20, .64); text-shadow: none; }
+
+/* "now" card */
+.aura-now {
+  margin-top: 26px; padding: 20px; border-radius: 20px; background: var(--surface);
+  border: 1px solid var(--line-2); box-shadow: var(--shadow);
+}
+.aura-now-label {
+  font-family: var(--font-body); font-size: 10.5px; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent);
+}
+.aura-now-title {
+  font-family: var(--font-display); font-size: 25px; font-weight: 600; letter-spacing: -.02em;
+  margin-top: 8px; line-height: 1.15;
+}
+.aura-now-sub { font-family: var(--font-body); font-size: 13px; color: var(--fg-2); margin-top: 5px; }
+.aura-now-actions { display: flex; gap: 8px; margin-top: 16px; }
+
+.aura-btn {
+  font-family: var(--font-body); font-size: 13.5px; font-weight: 600; padding: 12px 16px;
+  border-radius: 99px; border: 0; background: var(--accent); color: var(--accent-ink);
+  cursor: pointer; display: inline-flex; align-items: center; gap: 7px; min-height: 48px;
+}
+.aura-btn--quiet { background: var(--surface-2); color: var(--fg); border: 1px solid var(--line); }
+.aura-btn--ghost { background: transparent; color: var(--fg-2); border: 1px solid var(--line); }
+.aura-btn:active { transform: scale(.97); }
+
+/* agenda */
+.aura-agenda { margin-top: 26px; }
+.aura-section {
+  font-family: var(--font-body); font-size: 10.5px; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--fg-3); margin: 24px 0 10px;
+}
+.aura-row {
+  display: flex; align-items: center; gap: 14px; padding: 13px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.aura-row:last-child { border-bottom: 0; }
+.aura-row-num {
+  font-family: var(--font-num); font-size: 12px; font-weight: 500; color: var(--fg-3);
+  width: 42px; flex: none; font-variant-numeric: tabular-nums;
+}
+.aura-row-main { flex: 1; min-width: 0; }
+.aura-row-title {
+  font-family: var(--font-display); font-size: 17px; font-weight: 500; letter-spacing: -.015em;
+  color: var(--fg); line-height: 1.25;
+}
+.aura-row[data-state="COMPLETED"] .aura-row-title,
+.aura-row[data-state="INTENTIONALLY_SKIPPED"] .aura-row-title { color: var(--fg-3); }
+.aura-row-sub { font-family: var(--font-body); font-size: 12px; color: var(--fg-3); margin-top: 2px; }
+.aura-row[data-state="MISSED"] .aura-row-sub { color: var(--missed); }
+.aura-row[data-state="INTENTIONALLY_SKIPPED"] .aura-row-sub { color: var(--skipped); }
+.aura-row[data-state="PARTIALLY_COMPLETED"] .aura-row-sub { color: var(--partial); }
+.aura-row .check { margin: -10px -6px -10px 0; }
+.phone[data-variant="aura"] .check .mark { border-radius: 99px; border-width: 1.5px; }
+
+/* journal head */
+.aura-j-head {
+  display: flex; align-items: flex-end; gap: 12px; padding-top: 22px;
+}
+.aura-j-date {
+  font-family: var(--font-display); font-size: 64px; font-weight: 600; letter-spacing: -.04em;
+  line-height: .86; color: var(--fg);
+}
+.aura-j-meta { padding-bottom: 6px; }
+.aura-j-month {
+  font-family: var(--font-body); font-size: 11px; font-weight: 600; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--fg-2);
+}
+.aura-j-dayeyebrow {
+  font-family: var(--font-body); font-size: 10.5px; font-weight: 600; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--fg-3); margin-top: 3px;
+}
+.aura-j-title {
+  font-family: var(--font-display); font-size: 29px; font-weight: 600; letter-spacing: -.02em;
+  line-height: 1.12; margin: 22px 0 0;
+}
+.aura-j-lede {
+  font-family: var(--font-body); font-size: 13.5px; line-height: 1.55; color: var(--fg-2);
+  margin: 12px 0 0; max-width: 300px;
+}
+.aura-frame {
+  position: relative; height: 210px; border-radius: 18px; overflow: hidden; margin-top: 22px;
+  box-shadow: var(--shadow); border: 1px solid var(--line-2);
+}
+.aura-frame .aura-land { width: 100%; height: 100%; }
+.aura-frame-cap {
+  position: absolute; left: 14px; bottom: 12px; font-family: var(--font-body);
+  font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+  color: rgba(255, 255, 255, .9); text-shadow: 0 1px 10px rgba(0, 0, 0, .4);
+}
+.phone[data-mode="light"] .aura-frame-cap { color: rgba(26, 24, 20, .7); text-shadow: none; }
+
+/* journal pages */
+.aura-page {
+  position: relative; padding: 16px 16px 16px 18px; border-radius: 16px; background: var(--surface);
+  border: 1px solid var(--line-2); margin-bottom: 10px; box-shadow: var(--shadow);
+}
+.aura-page-head { display: flex; align-items: center; margin-bottom: 7px; }
+.aura-page-time {
+  font-family: var(--font-num); font-size: 11px; font-weight: 500; color: var(--fg-3);
+}
+.aura-page[data-state="COMPLETED"] .aura-page-sub { color: var(--done); }
+.aura-page[data-state="MISSED"] .aura-page-sub { color: var(--missed); }
+.aura-page[data-state="INTENTIONALLY_SKIPPED"] .aura-page-sub { color: var(--skipped); }
+.aura-page-title {
+  font-family: var(--font-display); font-size: 19px; font-weight: 600; letter-spacing: -.015em;
+  padding-right: 44px;
+}
+.aura-page[data-state="COMPLETED"] .aura-page-title { color: var(--fg-2); }
+.aura-page-sub { font-family: var(--font-body); font-size: 12px; color: var(--fg-3); margin-top: 3px; }
+.aura-page-check { position: absolute; top: 10px; right: 10px; }
+
+.aura-reflect { margin-top: 20px; }
+.aura-reflect-btn {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 16px;
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 14px;
+  color: var(--fg-2); font: inherit; cursor: pointer; min-height: 48px;
+}
+.aura-reflect-ic { color: var(--accent); display: grid; place-items: center; }
+.aura-reflect-t { font-family: var(--font-body); font-size: 13px; font-weight: 500; }
+
+/* mindful focus */
+.aura-scene { position: relative; height: 360px; overflow: hidden; }
+.aura-scene-veil {
+  position: absolute; inset: 0;
+  background: linear-gradient(180deg, transparent 40%, var(--bg) 100%);
+}
+.aura-focus { margin-top: -34px; position: relative; z-index: 2; }
+.aura-focus-kicker {
+  font-family: var(--font-body); font-size: 10.5px; font-weight: 700; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--accent);
+}
+.aura-focus-title {
+  font-family: var(--font-display); font-size: 40px; font-weight: 600; letter-spacing: -.03em;
+  line-height: 1.06; margin: 12px 0 0;
+}
+.aura-focus-sub { font-family: var(--font-body); font-size: 14px; color: var(--fg-2); margin: 10px 0 0; }
+.aura-focus-actions { display: flex; gap: 8px; margin-top: 22px; }
+.aura-later { display: flex; flex-direction: column; }
+.aura-later-row {
+  display: flex; align-items: center; gap: 12px; padding: 13px 2px; background: none;
+  border: 0; border-bottom: 1px solid var(--line-2); font: inherit; color: inherit;
+  cursor: pointer; text-align: left; min-height: 52px;
+}
+.aura-later-row:last-child { border-bottom: 0; }
+.aura-later-dot { width: 8px; height: 8px; border-radius: 99px; background: var(--fg-3); flex: none; }
+.aura-later-dot[data-state="COMPLETED"] { background: var(--done); }
+.aura-later-title {
+  flex: 1; font-family: var(--font-display); font-size: 16px; font-weight: 500; letter-spacing: -.01em;
+}
+.aura-later-row[data-state="COMPLETED"] .aura-later-title { color: var(--fg-3); }
+.aura-later-time { font-family: var(--font-num); font-size: 11px; color: var(--fg-3); }
+.aura-foot { font-family: var(--font-body); font-size: 12px; color: var(--fg-3); text-align: center; margin-top: 18px; }
+
+/* empty */
+.aura-empty { padding-top: 40px; text-align: center; }
+.aura-h2 {
+  font-family: var(--font-display); font-size: 24px; font-weight: 600; letter-spacing: -.02em;
+  margin: 0;
+}
+.aura-note {
+  font-family: var(--font-body); font-size: 13.5px; color: var(--fg-2); line-height: 1.55;
+  margin: 10px auto 18px; max-width: 260px;
+}

@@ -27,11 +27,8 @@ android {
     val releaseStorePath = System.getenv("EXECUTING_RELEASE_STORE_FILE")?.takeIf {
         it.isNotBlank() && file(it).exists()
     }
-    val qaStorePath = System.getenv("EXECUTING_QA_STORE_FILE")?.takeIf {
-        it.isNotBlank() && file(it).exists()
-    }
-    // Strict signing isolation: release uses ONLY EXECUTING_RELEASE_*; qaRelease uses ONLY EXECUTING_QA_*.
-    if (debugStorePath != null || releaseStorePath != null || qaStorePath != null) {
+    // Strict signing isolation: release uses ONLY EXECUTING_RELEASE_*; debug uses ONLY EXECUTING_DEBUG_*.
+    if (debugStorePath != null || releaseStorePath != null) {
         signingConfigs {
             if (debugStorePath != null) {
                 create("ciDebug") {
@@ -49,19 +46,11 @@ android {
                     keyPassword = System.getenv("EXECUTING_RELEASE_KEY_PASSWORD") ?: storePassword
                 }
             }
-            if (qaStorePath != null) {
-                create("ciQa") {
-                    storeFile = file(qaStorePath)
-                    storePassword = System.getenv("EXECUTING_QA_STORE_PASSWORD") ?: ""
-                    keyAlias = System.getenv("EXECUTING_QA_KEY_ALIAS") ?: ""
-                    keyPassword = System.getenv("EXECUTING_QA_KEY_PASSWORD") ?: storePassword
-                }
-            }
         }
     }
 
     // Separate OAuth clients per variant. The packaged string in res/values stays the stable
-    // client; a dev or qa build can point at its own Web Client ID through a Gradle property
+    // client; a debug build can point at its own Web Client ID through a Gradle property
     // (-PexecutingWebClientIdDev=...) without ever editing the release one. Blank means "use the
     // packaged string", so a build with no properties behaves exactly as it did before.
     val stableWebClientId = providers.gradleProperty("executingWebClientId").orElse("").get()
@@ -78,21 +67,6 @@ android {
             )
             if (releaseStorePath != null) {
                 signingConfig = signingConfigs.getByName("ciRelease")
-            }
-        }
-        create("qaRelease") {
-            initWith(getByName("release"))
-            buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$devWebClientId\"")
-            applicationIdSuffix = ".qa"
-            versionNameSuffix = "-qa"
-            matchingFallbacks += listOf("release")
-            isDebuggable = false
-            isMinifyEnabled = true
-            isShrinkResources = true
-            if (qaStorePath != null) {
-                signingConfig = signingConfigs.getByName("ciQa")
-            } else {
-                signingConfig = null
             }
         }
         debug {
@@ -129,6 +103,11 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all { test ->
+                // Phase 00 preview render pipeline: forward the gallery output dir to the forked
+                // test JVM so rendered PNGs land where the workflow collects them.
+                (project.findProperty("previewOutputDir") as? String)?.let { dir ->
+                    test.systemProperty("preview.output.dir", dir)
+                }
                 val roboDir = System.getenv("ROBOLECTRIC_DEPENDENCY_DIR")
                 if (!roboDir.isNullOrBlank() &&
                     file("$roboDir/android-all-instrumented-15-robolectric-12650502-i7.jar").exists()

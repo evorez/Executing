@@ -1596,4 +1596,32 @@
     <string name="smart_paste_analyzing">विश्लेषण हो रहा है…</string>
     <string name="a11y_website">Evorez वेबसाइट</string>
     <string name="backup_restore_skipped_items">रीस्टोर पूरा हुआ, %1$d आइटम छोड़े गए — लॉग देखें।</string>
+
+    <!-- Phase 02 rebuilt homes -->
+    <string name="ui_today_s_title_placeholder">आज</string>
+    <string name="ui_today_s_nothing_planned">आज के लिए कुछ तय नहीं है</string>
+    <string name="ui_home_all_done">सब पूरा</string>
+    <string name="ui_home_done_of">%2$s में से %1$s पूरे</string>
+    <string name="ui_home_day_streak">%1$s दिन की लय</string>
+    <string name="ui_home_min_of">%2$s में से %1$s मिनट</string>
+    <string name="ui_home_missed">छूट गया</string>
+    <string name="ui_home_time_dial">समय डायल</string>
+    <string name="ui_home_habit_matrix">आदत मैट्रिक्स</string>
+    <string name="ui_home_today_agenda">आज की योजना</string>
+    <string name="ui_home_reflection">विचार</string>
+    <string name="ui_home_week_of">%1$s का सप्ताह</string>
+    <string name="ui_home_hours">घंटे</string>
+    <string name="ui_home_score">स्कोर</string>
+    <string name="ui_home_done">पूरा</string>
+    <string name="ui_home_left">बाकी</string>
+    <string name="ui_home_streak">लय</string>
+    <string name="ui_home_planned">तय</string>
+    <string name="ui_home_completed">पूर्ण</string>
+    <string name="ui_home_inspect_day">%1$s का दिन देखें</string>
+    <string name="a11y_home_time_dial">समय डायल: आज का %1$s प्रतिशत पूरा</string>
+    <string name="a11y_home_matrix_cell">%2$s पर %1$s: %3$s</string>
+    <string name="a11y_home_open_ring">आज की प्रगति खोलें</string>
+    <string name="a11y_home_morning">सुबह</string>
+    <string name="a11y_home_evening">शाम</string>
+    <string name="ui_home_customize_widgets">होम अनुकूलित करें</string>
 </resources>

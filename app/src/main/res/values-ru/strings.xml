@@ -1596,4 +1596,32 @@
     <string name="smart_paste_analyzing">Анализ…</string>
     <string name="a11y_website">Сайт Evorez</string>
     <string name="backup_restore_skipped_items">Восстановление завершено, пропущено элементов: %1$d — подробности в журнале.</string>
+
+    <!-- Phase 02 rebuilt homes -->
+    <string name="ui_today_s_title_placeholder">Сегодня</string>
+    <string name="ui_today_s_nothing_planned">На сегодня ничего не запланировано</string>
+    <string name="ui_home_all_done">Всё выполнено</string>
+    <string name="ui_home_done_of">Выполнено %1$s из %2$s</string>
+    <string name="ui_home_day_streak">Серия %1$s дн.</string>
+    <string name="ui_home_min_of">%1$s из %2$s мин</string>
+    <string name="ui_home_missed">Пропущено</string>
+    <string name="ui_home_time_dial">Циферблат времени</string>
+    <string name="ui_home_habit_matrix">Матрица привычек</string>
+    <string name="ui_home_today_agenda">План на сегодня</string>
+    <string name="ui_home_reflection">Рефлексия</string>
+    <string name="ui_home_week_of">Неделя с %1$s</string>
+    <string name="ui_home_hours">Часы</string>
+    <string name="ui_home_score">Балл</string>
+    <string name="ui_home_done">Готово</string>
+    <string name="ui_home_left">Осталось</string>
+    <string name="ui_home_streak">Серия</string>
+    <string name="ui_home_planned">Запланировано</string>
+    <string name="ui_home_completed">Выполнено</string>
+    <string name="ui_home_inspect_day">Открыть день %1$s</string>
+    <string name="a11y_home_time_dial">Циферблат времени: выполнено %1$s процентов дня</string>
+    <string name="a11y_home_matrix_cell">%1$s в %2$s: %3$s</string>
+    <string name="a11y_home_open_ring">Открыть прогресс дня</string>
+    <string name="a11y_home_morning">Утро</string>
+    <string name="a11y_home_evening">Вечер</string>
+    <string name="ui_home_customize_widgets">Настроить главный экран</string>
 </resources>

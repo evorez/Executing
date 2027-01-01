@@ -6,12 +6,10 @@ import `in`.evorez.executing.ui.*
 import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,7 +21,6 @@ import androidx.compose.material3.ripple
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,41 +28,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.outlined.Assessment
-import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowRight
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -81,17 +61,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -107,9 +83,6 @@ import `in`.evorez.executing.data.db.TaskEntity
 import `in`.evorez.executing.data.db.TrackerLogEntity
 import `in`.evorez.executing.data.preferences.AppSettings
 import `in`.evorez.executing.data.preferences.withUnifiedDarkMode
-import `in`.evorez.executing.domain.engine.AnalyticsCalculator
-import `in`.evorez.executing.domain.engine.CommitmentEngine
-import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
@@ -119,56 +92,33 @@ import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.TopPriorityEngine
 import `in`.evorez.executing.domain.engine.TopPriorityItem
 import `in`.evorez.executing.domain.engine.VariableRewardOutcome
-import `in`.evorez.executing.domain.engine.formatTime12Hour
-import `in`.evorez.executing.domain.engine.formatTimeRange12Hour
 import `in`.evorez.executing.domain.engine.rememberCurrentLocalDate
-import `in`.evorez.executing.domain.model.BaseAppearance
 import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.HabitDayState
-import `in`.evorez.executing.domain.model.HabitType
-import `in`.evorez.executing.domain.model.ScheduleType
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
-import `in`.evorez.executing.platform.security.AppLockManager
 import `in`.evorez.executing.ui.components.AvatarImageHelper
-import `in`.evorez.executing.ui.components.DisciplineRankBadge
 import `in`.evorez.executing.ui.components.ExecutingCard
-import `in`.evorez.executing.ui.components.ExecutingHairlineDivider
-import `in`.evorez.executing.ui.components.ExecutingPillChip
-import `in`.evorez.executing.ui.components.ExecutingSwipeActionRow
 import `in`.evorez.executing.ui.components.ExecutingHeaderBarRow
 import `in`.evorez.executing.ui.components.ExecutingTopLeftBrand
-import `in`.evorez.executing.ui.components.HabitRhythmPulsePill
-import `in`.evorez.executing.ui.components.HabitSmartQuickActionPill
 import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
 import `in`.evorez.executing.ui.components.LocalExecutingBottomClearance
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.ui.components.MaxAuraAvatarFrame
 import `in`.evorez.executing.ui.components.ProfileFeaturedBadgeStrip
-import `in`.evorez.executing.ui.components.SmartNextActionCard
-import `in`.evorez.executing.ui.components.TaskEditorSheet
-import `in`.evorez.executing.ui.components.TaskIconTile
 import `in`.evorez.executing.ui.components.executingTextFieldColors
 import `in`.evorez.executing.ui.components.executingTopSafePadding
-import `in`.evorez.executing.ui.components.formatFriendlyDateWithDay
 import `in`.evorez.executing.ui.components.rememberUniversalProfilePhotoController
-import `in`.evorez.executing.ui.components.resolveSemanticCategoryColor
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardData
-import `in`.evorez.executing.ui.components.widgets.UniversalWidgetBoardSection
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetGallerySheet
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetLayoutStore
 import `in`.evorez.executing.ui.components.widgets.UniversalWidgetPlacement
 import `in`.evorez.executing.ui.theme.ExecutingBorders
-import `in`.evorez.executing.ui.theme.ExecutingMotion
 import `in`.evorez.executing.ui.theme.ExecutingRadii
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.format.TextStyle
-import java.util.Locale
 
 @Suppress("UNUSED_PARAMETER")
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
@@ -580,1040 +530,31 @@ fun HomeScreen(
     val homeHorizontalInset = densityTokens.horizontalMargin
     val homeSectionGap = densityTokens.listSpacing
     val homeTopInset = 4.dp
-    LazyColumn(
-        state = homeListState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            start = homeHorizontalInset,
-            end = homeHorizontalInset,
-            top = homeTopInset,
-            bottom = bottomClearance
-        ),
-        verticalArrangement = Arrangement.spacedBy(homeSectionGap)
-    ) {
-            item(key = "classic_home_top_widgets") {
-                UniversalWidgetBoardSection(
-                    hostEdition = AppEdition.CLASSIC,
-                    layout = classicWidgetLayout,
-                    data = classicBoardData,
-                    editMode = widgetEditMode,
-                    sectionTitle = "PINNED TOP",
-                    lazyListState = homeListState,
-                    placement = UniversalWidgetPlacement.HOME_TOP,
-                    showHeaderWhenEmpty = false,
-                    onEnterEditMode = {
-                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
-                            widgetEditMode = true
-                        }
-                    },
-                    onExitEditMode = { widgetEditMode = false },
-                    onOpenGalleryForPlacement = openGalleryForSlot,
-                    onReplaceWidget = openReplaceForWidget,
-                    onUpdateLayout = { next ->
-                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
-                    },
-                    onToggleHabitToday = onToggleHabit,
-                    onOpenHabitDetail = onOpenHabitDetail,
-                    onOpenFocus = onOpenFocus,
-                    onOpenHabits = onOpenTasks,
-                    onOpenInsights = onOpenStats,
-                    onOpenGoals = onOpenGoals,
-                    onLogHydration = logHydrationClassic,
-                    onToggleDiscipline = {
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
-                    }
-                )
-            }
-
-            item(key = "classic_compact_dashboard_header") {
-                ClassicCompactDashboardHeader(
-                    settings = settings,
-                    nowMinutes = nowMinutes,
-                    today = today,
-                    selectedDate = selectedDate,
-                    isViewingToday = isViewingToday,
-                    weekOffset = weekOffset,
-                    weekDays = weekDays,
-                    allHabits = allHabits,
-                    allLogs = allLogs,
-                    completedToday = completedToday,
-                    effectiveScheduledToday = effectiveScheduledToday,
-                    completionFraction = completionFraction,
-                    todayRatePercent = todayRatePercent,
-                    topCurrentStreak = topCurrentStreak,
-                    streakScaleValue = streakScale.value,
-                    streakTint = flameAmber,
-                    completeTint = emeraldTint,
-                    onSelectDate = { iso ->
-                        selectedDateIso = iso
-                    },
-                    onResetToday = {
-                        selectedDateIso = todayIso
-                        weekOffset = 0
-                    },
-                    onWeekOffsetChange = { next -> weekOffset = next },
-                    onOpenStreakDetails = { phase4Actions?.openStreakDetails?.invoke() }
-                )
-            }
-
-            if (phase4Actions != null && settings.atRiskPredictorAlertsEnabled) {
-                item(key = "home_at_risk_banner") {
-                    `in`.evorez.executing.ui.components.AtRiskHomeBanner(
-                        habits = activeHabits,
-                        logs = allLogs,
-                        dismissedKeys = settings.dismissedRiskHabitKeys,
-                        onOpenHabitDetail = { hid -> phase4Actions.openHabitDetailById(hid) },
-                        onDismissRisk = { key -> phase4Actions.dismissAtRiskHabit(key) }
-                    )
-                }
-            }
-
-            if (smartNextRecommendation != null && phase4Actions != null) {
-                item(key = "smart_next_action_card") {
-                    SmartNextActionCard(
-                        recommendation = smartNextRecommendation,
-                        onPrimaryAction = { phase4Actions.executeSmartNextAction(smartNextRecommendation) },
-                        onOpenDetails = { phase4Actions.openSmartNextDetails(smartNextRecommendation) },
-                        onDismiss = { phase4Actions.dismissSmartNextAction(smartNextRecommendation.key) }
-                    )
-                }
-            }
-
-            if (phase4Actions != null) {
-                item(key = "smart_productivity_strip") {
-                    `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
-                }
-            }
-
-            if (topPriorityItems.isNotEmpty()) {
-                item(key = "top_3_section") {
-                    ExecutingCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(3.dp)
-                                        .height(14.dp)
-                                        .clip(RoundedCornerShape(2.dp))
-                                        .background(Brush.verticalGradient(listOf(colors.accent, lavenderTint)))
-                                )
-                                Text(stringResource(R.string.ui_top_3_priorities), style = MaterialTheme.typography.titleMedium, color = colors.textPrimary)
-                            }
-                            Text(stringResource(R.string.ui_all_tasks),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.accent,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                    .clickable(onClick = onOpenTasks)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            topPriorityItems.forEachIndexed { idx, priorityItem ->
-                                when (priorityItem) {
-                                    is TopPriorityItem.HabitPriority -> {
-                                        val task = priorityItem.habit
-                                        val log = todayLogsMap[task.id]
-                                        val dayState = HabitScheduleEngine.resolveDayState(task, selectedDate, log, today)
-                                        val isDone = dayState == HabitDayState.COMPLETED
-                                        val isSkipped = dayState == HabitDayState.INTENTIONALLY_SKIPPED
-                                        val catTint = resolveSemanticCategoryColor(task.iconKey, task.category, colors.isDark, colors.accent)
-                                        val selectedIso = selectedDate.toString()
-
-                                        ExecutingSwipeActionRow(
-                                            enabled = isViewingToday && phase4Actions != null,
-                                            isCompleted = isDone,
-                                            isSkipped = isSkipped,
-                                            shape = RoundedCornerShape(12.dp),
-                                            liteMode = settings.liteMode,
-                                            reduceMotion = reducedMotion,
-                                            onSwipeComplete = {
-                                                tickPulseCounter++
-                                                streakBannerTarget = task.id to task.name
-                                                phase4Actions?.swipeCompleteHabit?.invoke(task, selectedIso)
-                                            },
-                                            onSwipeSkip = {
-                                                phase4Actions?.swipeSkipHabit?.invoke(task, selectedIso)
-                                            }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(colors.surfaceElevated.copy(alpha = 0.55f))
-                                                    .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                                    .combinedClickable(
-                                                        onClick = { onOpenHabitDetail(task.id) },
-                                                        onLongClick = {
-                                                            if (isViewingToday && (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)) {
-                                                                haptics.buttonPress()
-                                                                onOpenHabitNumericLog(task)
-                                                            }
-                                                        }
-                                                    )
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "0${idx + 1}",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontFeatureSettings = "tnum",
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    color = if (isDone) colors.textTertiary else catTint
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                TaskIconTile(
-                                                    iconKey = task.iconKey,
-                                                    category = task.category,
-                                                    emoji = task.emoji,
-                                                    colorKey = task.colorKey,
-                                                    customColorHex = task.customColorHex,
-                                                    isCompleted = isDone,
-                                                    size = 30.dp,
-                                                    habitName = task.name
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = task.name,
-                                                    style = MaterialTheme.typography.titleSmall.copy(
-                                                        textDecoration = if (isDone || isSkipped) TextDecoration.LineThrough else null
-                                                    ),
-                                                    color = if (isDone || isSkipped) colors.textTertiary else colors.textPrimary,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                if (isViewingToday && !isDone && phase4Actions != null &&
-                                                    (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)
-                                                ) {
-                                                    val linkedTr = task.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
-                                                    val curVal = log?.recordedValue ?: 0.0
-                                                    HabitSmartQuickActionPill(
-                                                        habit = task,
-                                                        log = log,
-                                                        linkedTracker = linkedTr,
-                                                        waterCupSizeMl = settings.waterCupSizeMl,
-                                                        onToggleBoolean = { onToggleHabit(task) },
-                                                        onQuickIncrement = { delta ->
-                                                            phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
-                                                        },
-                                                        onOpenQuickLog = {
-                                                            phase4Actions.openQuickLogForHabit(task, today.toString())
-                                                        },
-                                                        onLaunchFocus = {
-                                                            phase4Actions.launchFocusForHabit(task, curVal)
-                                                        }
-                                                    )
-                                                    Spacer(modifier = Modifier.width(6.dp))
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(28.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (isDone) emeraldTint else colors.surfaceMuted)
-                                                        .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
-                                                        .clickable(enabled = isViewingToday) {
-                                                            val willComplete = !isDone
-                                                            haptics.habitCheck(willComplete)
-                                                            if (willComplete) {
-                                                                tickPulseCounter++
-                                                                streakBannerTarget = task.id to task.name
-                                                            }
-                                                            onToggleHabit(task)
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.Check,
-                                                        contentDescription = stringResource(R.string.a11y_complete_task, task.name),
-                                                        tint = if (isDone) Color.White else colors.textTertiary,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    is TopPriorityItem.TaskPriority -> {
-                                        val taskEntity = priorityItem.task
-                                        val isDone = taskEntity.isCompleted
-                                        val isSkipped = !isDone && "${taskEntity.id}|${taskEntity.dateIso}" in settings.skippedTaskKeys
-                                        ExecutingSwipeActionRow(
-                                            enabled = isViewingToday && phase4Actions != null,
-                                            isCompleted = isDone,
-                                            isSkipped = isSkipped,
-                                            shape = RoundedCornerShape(12.dp),
-                                            liteMode = settings.liteMode,
-                                            reduceMotion = reducedMotion,
-                                            onSwipeComplete = {
-                                                tickPulseCounter++
-                                                streakBannerTarget = taskEntity.id to taskEntity.title
-                                                phase4Actions?.swipeCompleteTask?.invoke(taskEntity)
-                                            },
-                                            onSwipeSkip = {
-                                                phase4Actions?.swipeSkipTask?.invoke(taskEntity)
-                                            }
-                                        ) {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(colors.surfaceElevated.copy(alpha = 0.55f))
-                                                    .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(12.dp))
-                                                    .clickable(onClick = onOpenTasks)
-                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "0${idx + 1}",
-                                                    style = MaterialTheme.typography.labelMedium.copy(
-                                                        fontFeatureSettings = "tnum",
-                                                        fontWeight = FontWeight.Bold
-                                                    ),
-                                                    color = if (isDone) colors.textTertiary else colors.accent
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = taskEntity.title,
-                                                    style = MaterialTheme.typography.titleSmall.copy(
-                                                        textDecoration = if (isDone || isSkipped) TextDecoration.LineThrough else null
-                                                    ),
-                                                    color = if (isDone || isSkipped) colors.textTertiary else colors.textPrimary,
-                                                    maxLines = 2,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                if (!isDone && !isSkipped && phase4Actions != null) {
-                                                    IconButton(
-                                                        onClick = {
-                                                            haptics.buttonPress()
-                                                            phase4Actions.launchFocusForTask(taskEntity)
-                                                        },
-                                                        modifier = Modifier.size(30.dp)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = Icons.Outlined.Timer,
-                                                            contentDescription = stringResource(R.string.a11y_focus_task, taskEntity.title),
-                                                            tint = colors.accent,
-                                                            modifier = Modifier.size(16.dp)
-                                                        )
-                                                    }
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(28.dp)
-                                                        .clip(CircleShape)
-                                                        .background(if (isDone) emeraldTint else colors.surfaceMuted)
-                                                        .border(ExecutingBorders.hairline, if (isDone) emeraldTint else colors.border, CircleShape)
-                                                        .clickable(enabled = isViewingToday && phase4Actions != null) {
-                                                            haptics.habitCheck(!isDone)
-                                                            phase4Actions?.swipeCompleteTask?.invoke(taskEntity)
-                                                        },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.Check,
-                                                        contentDescription = stringResource(R.string.a11y_complete_task, taskEntity.title),
-                                                        tint = if (isDone) Color.White else colors.textTertiary,
-                                                        modifier = Modifier.size(14.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (scheduledToday.isEmpty()) {
-                item(key = "home_empty_today_card") {
-                    ExecutingCard {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // P15 cleanup: no marketing headline here — the empty state says exactly
-                            // what is true and the two buttons below are the actions.
-                            Text(
-                                text = if (isViewingToday) {
-                                    "Nothing scheduled for today yet."
-                                } else {
-                                    "Nothing scheduled for this day yet."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = colors.textSecondary
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Button(
-                                    onClick = onOpenHabitCreator,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                                ) {
-                                    Text(stringResource(R.string.ui_create_habit), maxLines = 1)
-                                }
-                                OutlinedButton(
-                                    onClick = onOpenTasks,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    border = BorderStroke(1.dp, colors.border)
-                                ) {
-                                    Text(stringResource(R.string.ui_open_tasks), color = colors.textPrimary, maxLines = 1)
-                                }
-                            }
-                            if (phase4Actions != null) {
-                                TextButton(
-                                    onClick = { phase4Actions.openSmartPaste(selectedDateIso) },
-                                    modifier = Modifier.align(Alignment.End)
-                                ) {
-                                    Text(stringResource(R.string.ui_paste_multiple), color = colors.accent)
-                                }
-                            }
-                        }
-                    }
-                }
-            } else if (completedToday >= effectiveScheduledToday && effectiveScheduledToday > 0) {
-                item(key = "home_all_done_today_card") {
-                    ExecutingCard {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(Icons.Outlined.Check, contentDescription = null, tint = emeraldTint, modifier = Modifier.size(18.dp))
-                                Text(stringResource(R.string.ui_today_s_done_well_executed),
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = emeraldTint
-                                )
-                            }
-                            Text(
-                                text = "All $completedToday scheduled items completed.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = colors.textSecondary
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                OutlinedButton(
-                                    onClick = {
-                                        if (phase4Actions != null) phase4Actions.openDayClosing() else onOpenDebrief()
-                                    },
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    border = BorderStroke(1.dp, colors.border)
-                                ) {
-                                    Text(stringResource(R.string.ui_review_day), color = colors.textPrimary, maxLines = 1)
-                                }
-                                Button(
-                                    onClick = onOpenTasks,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(ExecutingRadii.pill),
-                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent, contentColor = colors.onAccent)
-                                ) {
-                                    Text(stringResource(R.string.ui_plan_tomorrow), maxLines = 1)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "classic_home_middle_widgets") {
-                UniversalWidgetBoardSection(
-                    hostEdition = AppEdition.CLASSIC,
-                    layout = classicWidgetLayout,
-                    data = classicBoardData,
-                    editMode = widgetEditMode,
-                    sectionTitle = "Inside Feed",
-                    lazyListState = homeListState,
-                    placement = UniversalWidgetPlacement.HOME_MIDDLE,
-                    showHeaderWhenEmpty = false,
-                    onEnterEditMode = {
-                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
-                            widgetEditMode = true
-                        }
-                    },
-                    onExitEditMode = { widgetEditMode = false },
-                    onOpenGalleryForPlacement = openGalleryForSlot,
-                    onReplaceWidget = openReplaceForWidget,
-                    onUpdateLayout = { next ->
-                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
-                    },
-                    onToggleHabitToday = onToggleHabit,
-                    onOpenHabitDetail = onOpenHabitDetail,
-                    onOpenFocus = onOpenFocus,
-                    onOpenHabits = onOpenTasks,
-                    onOpenInsights = onOpenStats,
-                    onOpenGoals = onOpenGoals,
-                    onLogHydration = logHydrationClassic,
-                    onToggleDiscipline = {
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
-                    }
-                )
-            }
-
-            // Base Appearance: organized task and habit lists are the primary stacked content.
-            if (scheduledToday.isNotEmpty() || classicTasksForDate.isNotEmpty()) {
-                val remainingToday = scheduledToday.filter { t ->
-                    val st = HabitScheduleEngine.resolveDayState(t, selectedDate, todayLogsMap[t.id], today)
-                    st != HabitDayState.COMPLETED && st != HabitDayState.INTENTIONALLY_SKIPPED
-                }
-                val doneListToday = scheduledToday.filter { t ->
-                    HabitScheduleEngine.resolveDayState(t, selectedDate, todayLogsMap[t.id], today) == HabitDayState.COMPLETED
-                }
-                val skippedListToday = scheduledToday.filter { t ->
-                    HabitScheduleEngine.resolveDayState(t, selectedDate, todayLogsMap[t.id], today) == HabitDayState.INTENTIONALLY_SKIPPED
-                }
-                item(key = "todays_execution") {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ExecutingCard(customPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        haptics.buttonPress()
-                                        showTodaysExecution = !showTodaysExecution
-                                    },
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(stringResource(R.string.ui_today_s_execution_2), style = MaterialTheme.typography.labelSmall, color = colors.textTertiary)
-                                    Text(
-                                        text = if (remainingToday.isEmpty()) "All done" else "${remainingToday.size} active",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        color = if (remainingToday.isEmpty()) emeraldTint else colors.accent
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = "${doneListToday.size}/${scheduledToday.size}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold),
-                                        color = if (remainingToday.isEmpty()) emeraldTint else colors.textSecondary
-                                    )
-                                    Icon(
-                                        imageVector = if (showTodaysExecution) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
-                                        contentDescription = if (showTodaysExecution) "Collapse today's execution" else "Expand today's execution",
-                                        tint = colors.accent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        AnimatedVisibility(visible = showTodaysExecution) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                if (remainingToday.isNotEmpty() || classicTasksForDate.isNotEmpty()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.ui_home_habits),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = colors.textTertiary
-                                        )
-                                        if (remainingToday.isNotEmpty()) {
-                                            Text(
-                                                text = "${remainingToday.size}",
-                                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                                                color = colors.textSecondary
-                                            )
-                                        }
-                                    }
-                                }
-                                if (remainingToday.isNotEmpty()) {
-                                    ExecutingCard(customPadding = PaddingValues(0.dp)) {
-                                        Column(modifier = Modifier.fillMaxWidth()) {
-                                            remainingToday.forEachIndexed { idx, task ->
-                                                val dayState = HabitScheduleEngine.resolveDayState(task, selectedDate, todayLogsMap[task.id], today)
-                                                val isSkipped = dayState == HabitDayState.INTENTIONALLY_SKIPPED
-                                                val selectedIso = selectedDate.toString()
-                                                ExecutingSwipeActionRow(
-                                                    enabled = isViewingToday && phase4Actions != null,
-                                                    isCompleted = false,
-                                                    isSkipped = isSkipped,
-                                                    shape = RoundedCornerShape(14.dp),
-                                                    liteMode = settings.liteMode,
-                                                    reduceMotion = reducedMotion,
-                                                    onSwipeComplete = {
-                                                        tickPulseCounter++
-                                                        streakBannerTarget = task.id to task.name
-                                                        phase4Actions?.swipeCompleteHabit?.invoke(task, selectedIso)
-                                                    },
-                                                    onSwipeSkip = {
-                                                        phase4Actions?.swipeSkipHabit?.invoke(task, selectedIso)
-                                                    }
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .background(colors.surface)
-                                                            .combinedClickable(
-                                                                onClick = { onOpenHabitDetail(task.id) },
-                                                                onLongClick = {
-                                                                    if (isViewingToday && (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)) {
-                                                                        haptics.buttonPress()
-                                                                        onOpenHabitNumericLog(task)
-                                                                    }
-                                                                }
-                                                            )
-                                                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                                                        verticalAlignment = Alignment.CenterVertically
-                                                    ) {
-                                                        TaskIconTile(
-                                                            iconKey = task.iconKey,
-                                                            category = task.category,
-                                                            emoji = task.emoji,
-                                                            colorKey = task.colorKey,
-                                                            customColorHex = task.customColorHex,
-                                                            isCompleted = false,
-                                                            size = 30.dp,
-                                                            habitName = task.name
-                                                        )
-                                                        Spacer(modifier = Modifier.width(10.dp))
-                                                        Text(
-                                                            text = task.name,
-                                                            style = MaterialTheme.typography.titleSmall.copy(
-                                                                textDecoration = if (isSkipped) TextDecoration.LineThrough else null
-                                                            ),
-                                                            color = if (isSkipped) colors.textTertiary else colors.textPrimary,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.weight(1f)
-                                                        )
-                                                        if (isViewingToday && phase4Actions != null &&
-                                                            (task.type == HabitType.NUMERICAL || task.type == HabitType.DURATION)
-                                                        ) {
-                                                            val linkedTr = task.linkedTrackerId?.let { tid -> trackers.firstOrNull { it.id == tid } }
-                                                            val curVal = todayLogsMap[task.id]?.recordedValue ?: 0.0
-                                                            HabitSmartQuickActionPill(
-                                                                habit = task,
-                                                                log = todayLogsMap[task.id],
-                                                                linkedTracker = linkedTr,
-                                                                waterCupSizeMl = settings.waterCupSizeMl,
-                                                                onToggleBoolean = { onToggleHabit(task) },
-                                                                onQuickIncrement = { delta ->
-                                                                    phase4Actions.incrementHabitQuickly(task, today.toString(), delta)
-                                                                },
-                                                                onOpenQuickLog = {
-                                                                    phase4Actions.openQuickLogForHabit(task, today.toString())
-                                                                },
-                                                                onLaunchFocus = {
-                                                                    phase4Actions.launchFocusForHabit(task, curVal)
-                                                                }
-                                                            )
-                                                            Spacer(modifier = Modifier.width(6.dp))
-                                                        }
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(28.dp)
-                                                                .clip(CircleShape)
-                                                                .background(colors.surfaceMuted)
-                                                                .border(ExecutingBorders.hairline, colors.border, CircleShape)
-                                                                .clickable(enabled = isViewingToday) {
-                                                                    haptics.habitCheck(true)
-                                                                    tickPulseCounter++
-                                                                    streakBannerTarget = task.id to task.name
-                                                                    onToggleHabit(task)
-                                                                },
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.Check,
-                                                                contentDescription = stringResource(R.string.a11y_complete_task, task.name),
-                                                                tint = colors.textTertiary,
-                                                                modifier = Modifier.size(14.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                if (idx < remainingToday.lastIndex) {
-                                                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (classicTasksForDate.isNotEmpty()) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.ui_home_tasks),
-                                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = colors.textTertiary
-                                        )
-                                        Text(
-                                            text = stringResource(R.string.ui_all_tasks),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.accent,
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                                .clickable(onClick = onOpenTasks)
-                                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                    ExecutingCard(customPadding = PaddingValues(0.dp)) {
-                                        Column(modifier = Modifier.fillMaxWidth()) {
-                                            classicTasksForDate.forEachIndexed { idx, taskEntity ->
-                                                val isSkipped = !taskEntity.isCompleted &&
-                                                    "${taskEntity.id}|${taskEntity.dateIso}" in (phase4Actions?.skippedTaskKeys.orEmpty())
-                                                ExecutingSwipeActionRow(
-                                                    enabled = isViewingToday && phase4Actions != null,
-                                                    isCompleted = taskEntity.isCompleted,
-                                                    isSkipped = isSkipped,
-                                                    shape = RoundedCornerShape(14.dp),
-                                                    liteMode = settings.liteMode,
-                                                    reduceMotion = reducedMotion,
-                                                    onSwipeComplete = { phase4Actions?.swipeCompleteTask?.invoke(taskEntity) },
-                                                    onSwipeSkip = { phase4Actions?.swipeSkipTask?.invoke(taskEntity) }
-                                                ) {
-                                                    Row(
-                                                        modifier = Modifier
-                                                            .fillMaxWidth()
-                                                            .background(colors.surface)
-                                                            .clickable(enabled = isViewingToday && phase4Actions != null) {
-                                                                haptics.habitCheck(!taskEntity.isCompleted)
-                                                                phase4Actions?.swipeCompleteTask?.invoke(taskEntity)
-                                                            }
-                                                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = if (isSkipped) "${taskEntity.title} · Skipped" else taskEntity.title,
-                                                            style = MaterialTheme.typography.titleSmall.copy(
-                                                                textDecoration = if (taskEntity.isCompleted || isSkipped) TextDecoration.LineThrough else null
-                                                            ),
-                                                            color = if (taskEntity.isCompleted || isSkipped) colors.textTertiary else colors.textPrimary,
-                                                            maxLines = 2,
-                                                            overflow = TextOverflow.Ellipsis,
-                                                            modifier = Modifier.weight(1f)
-                                                        )
-                                                        if (!taskEntity.isCompleted && !isSkipped && phase4Actions != null) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.Timer,
-                                                                contentDescription = stringResource(R.string.a11y_focus_task, taskEntity.title),
-                                                                tint = colors.accent,
-                                                                modifier = Modifier.size(18.dp)
-                                                            )
-                                                        }
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(28.dp)
-                                                                .clip(CircleShape)
-                                                                .background(if (taskEntity.isCompleted) emeraldTint else colors.surfaceMuted)
-                                                                .border(
-                                                                    ExecutingBorders.hairline,
-                                                                    if (taskEntity.isCompleted) emeraldTint else colors.border,
-                                                                    CircleShape
-                                                                ),
-                                                            contentAlignment = Alignment.Center
-                                                        ) {
-                                                            Icon(
-                                                                imageVector = Icons.Outlined.Check,
-                                                                contentDescription = stringResource(R.string.a11y_complete_task, taskEntity.title),
-                                                                tint = if (taskEntity.isCompleted) Color.White else colors.textTertiary,
-                                                                modifier = Modifier.size(14.dp)
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                                if (idx < classicTasksForDate.lastIndex) {
-                                                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (doneListToday.isNotEmpty()) {
-                                    ExecutingCard(customPadding = PaddingValues(0.dp)) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    haptics.buttonPress()
-                                                    showCompletedExecution = !showCompletedExecution
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "Completed (${doneListToday.size})",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = emeraldTint
-                                            )
-                                            Icon(
-                                                imageVector = if (showCompletedExecution) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                                                contentDescription = if (showCompletedExecution) "Collapse completed" else "Expand completed",
-                                                tint = colors.textSecondary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        AnimatedVisibility(visible = showCompletedExecution) {
-                                            Column(modifier = Modifier.fillMaxWidth()) {
-                                                doneListToday.forEach { task ->
-                                                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
-                                                    val selectedIso = selectedDate.toString()
-                                                    ExecutingSwipeActionRow(
-                                                        enabled = isViewingToday && phase4Actions != null,
-                                                        isCompleted = true,
-                                                        isSkipped = false,
-                                                        shape = RoundedCornerShape(14.dp),
-                                                        liteMode = settings.liteMode,
-                                                        reduceMotion = reducedMotion,
-                                                        onSwipeSkip = {
-                                                            phase4Actions?.swipeSkipHabit?.invoke(task, selectedIso)
-                                                        }
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .background(colors.surface)
-                                                                .clickable { onOpenHabitDetail(task.id) }
-                                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                            verticalAlignment = Alignment.CenterVertically
-                                                        ) {
-                                                            TaskIconTile(
-                                                                iconKey = task.iconKey,
-                                                                category = task.category,
-                                                                emoji = task.emoji,
-                                                                colorKey = task.colorKey,
-                                                                customColorHex = task.customColorHex,
-                                                                isCompleted = true,
-                                                                size = 28.dp,
-                                                                habitName = task.name
-                                                            )
-                                                            Spacer(modifier = Modifier.width(10.dp))
-                                                            Text(
-                                                                text = task.name,
-                                                                style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
-                                                                color = colors.textTertiary,
-                                                                modifier = Modifier.weight(1f),
-                                                                maxLines = 2,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                            Box(
-                                                                modifier = Modifier
-                                                                    .size(26.dp)
-                                                                    .clip(CircleShape)
-                                                                    .background(emeraldTint)
-                                                                    .clickable(enabled = isViewingToday) {
-                                                                        haptics.habitCheck(false)
-                                                                        onToggleHabit(task)
-                                                                    },
-                                                                contentAlignment = Alignment.Center
-                                                            ) {
-                                                                Icon(
-                                                                    imageVector = Icons.Outlined.Check,
-                                                                    contentDescription = stringResource(R.string.a11y_undo_task, task.name),
-                                                                    tint = Color.White,
-                                                                    modifier = Modifier.size(14.dp)
-                                                                )
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (skippedListToday.isNotEmpty()) {
-                                    var showSkippedExecution by rememberSaveable { mutableStateOf(false) }
-                                    ExecutingCard(customPadding = PaddingValues(0.dp)) {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    haptics.buttonPress()
-                                                    showSkippedExecution = !showSkippedExecution
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "Skipped (${skippedListToday.size})",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = colors.skipped
-                                            )
-                                            Icon(
-                                                imageVector = if (showSkippedExecution) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                                                contentDescription = if (showSkippedExecution) "Collapse skipped" else "Expand skipped",
-                                                tint = colors.textSecondary,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        }
-                                        AnimatedVisibility(visible = showSkippedExecution) {
-                                            Column(modifier = Modifier.fillMaxWidth()) {
-                                                skippedListToday.forEach { task ->
-                                                    ExecutingHairlineDivider(modifier = Modifier.padding(horizontal = 14.dp))
-                                                    val selectedIso = selectedDate.toString()
-                                                    ExecutingSwipeActionRow(
-                                                        enabled = isViewingToday && phase4Actions != null,
-                                                        isCompleted = false,
-                                                        isSkipped = true,
-                                                        shape = RoundedCornerShape(14.dp),
-                                                        liteMode = settings.liteMode,
-                                                        reduceMotion = reducedMotion,
-                                                        onSwipeComplete = {
-                                                            tickPulseCounter++
-                                                            streakBannerTarget = task.id to task.name
-                                                            phase4Actions?.swipeCompleteHabit?.invoke(task, selectedIso)
-                                                        }
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier
-                                                                .fillMaxWidth()
-                                                                .background(colors.surface)
-                                                                .clickable { onOpenHabitDetail(task.id) }
-                                                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                                        ) {
-                                                            TaskIconTile(
-                                                                iconKey = task.iconKey,
-                                                                category = task.category,
-                                                                emoji = task.emoji,
-                                                                colorKey = task.colorKey,
-                                                                customColorHex = task.customColorHex,
-                                                                isCompleted = false,
-                                                                size = 28.dp,
-                                                                habitName = task.name
-                                                            )
-                                                            Text(
-                                                                text = task.name,
-                                                                style = MaterialTheme.typography.bodyMedium.copy(textDecoration = TextDecoration.LineThrough),
-                                                                color = colors.textTertiary,
-                                                                modifier = Modifier.weight(1f),
-                                                                maxLines = 2,
-                                                                overflow = TextOverflow.Ellipsis
-                                                            )
-                                                            if (isViewingToday && phase4Actions != null) {
-                                                                Surface(
-                                                                    shape = RoundedCornerShape(999.dp),
-                                                                    color = colors.surfaceMuted,
-                                                                    border = BorderStroke(ExecutingBorders.hairline, colors.borderSubtle),
-                                                                    modifier = Modifier
-                                                                        .clip(RoundedCornerShape(999.dp))
-                                                                        .clickable {
-                                                                            haptics.buttonPress()
-                                                                            phase4Actions.unskipHabit(task, selectedIso)
-                                                                        }
-                                                                ) {
-                                                                    Text(stringResource(R.string.ui_restore),
-                                                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                                                        color = colors.accent,
-                                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                                    )
-                                                                }
-                                                            }
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            item(key = "classic_universal_widgets") {
-                UniversalWidgetBoardSection(
-                    hostEdition = AppEdition.CLASSIC,
-                    layout = classicWidgetLayout,
-                    data = classicBoardData,
-                    editMode = widgetEditMode,
-                    sectionTitle = "WIDGETS",
-                    lazyListState = homeListState,
-                    placement = UniversalWidgetPlacement.HOME_BOTTOM,
-                    showHeaderWhenEmpty = true,
-                    onEnterEditMode = {
-                        if (`in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.canEnterEditMode(settings)) {
-                            widgetEditMode = true
-                        }
-                    },
-                    onExitEditMode = { widgetEditMode = false },
-                    onOpenGalleryForPlacement = openGalleryForSlot,
-                    onReplaceWidget = openReplaceForWidget,
-                    onUpdateLayout = { next ->
-                        onUpdateSettings { UniversalWidgetLayoutStore.encodeForEdition(it, AppEdition.CLASSIC, next) }
-                    },
-                    onToggleHabitToday = onToggleHabit,
-                    onOpenHabitDetail = onOpenHabitDetail,
-                    onOpenFocus = onOpenFocus,
-                    onOpenHabits = onOpenTasks,
-                    onOpenInsights = onOpenStats,
-                    onOpenGoals = onOpenGoals,
-                    onLogHydration = logHydrationClassic,
-                    onToggleDiscipline = {
-                        haptics.buttonPress()
-                        onUpdateSettings { it.copy(disciplineModeEnabled = !it.disciplineModeEnabled) }
-                    }
-                )
-            }
-
-            item(key = "home_personal_growth_strip") {
-                val inheritedGrowth = `in`.evorez.executing.ui.screens.rewards.LocalHomePersonalGrowthState.current
-                `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthStrip(
-                    settings = settings,
-                    state = `in`.evorez.executing.ui.screens.rewards.HomePersonalGrowthState(
-                        activeCommitments = activeCommitments,
-                        lastVariableRewardOutcome = lastVariableRewardOutcome,
-                        onCompleteCommitment = onCompleteCommitment,
-                        onDismissCommitment = onDismissCommitment,
-                        onDismissVariableReward = onDismissVariableReward,
-                        onOpenRanksAndRewards = onOpenRanksAndRewards,
-                        feedbackMilestoneBand = inheritedGrowth.feedbackMilestoneBand,
-                        onRecordFeedbackMilestone = inheritedGrowth.onRecordFeedbackMilestone,
-                        onDismissFeedbackPermanently = inheritedGrowth.onDismissFeedbackPermanently
-                    )
-                )
-            }
-
-            item(key = "classic_daily_quote") {
-                `in`.evorez.executing.ui.components.DailyQuoteFooter(
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-        }
+    ClassicHomeBody(
+        settings = settings,
+        today = today,
+        selectedDate = selectedDate,
+        scheduledToday = scheduledToday,
+        todayLogsMap = todayLogsMap,
+        completedCount = completedToday,
+        totalCount = effectiveScheduledToday,
+        streakDays = topCurrentStreak,
+        topPriorityHabits = topPriorityItems.filterIsInstance<TopPriorityItem.HabitPriority>().map { it.habit },
+        allTasks = classicTasksForDate,
+        onSelectDate = { date -> selectedDateIso = date.toString() },
+        onOpenHabitDetail = onOpenHabitDetail,
+        onToggleHabit = onToggleHabit,
+        onOpenTasks = onOpenTasks,
+        onCustomizeWidgets = {
+            galleryTargetPlacement = UniversalWidgetPlacement.HOME_BOTTOM
+            replacingWidgetId = null
+            showWidgetGallery = true
+        },
+        bottomClearance = bottomClearance,
+        // The quick-access strip every edition carries; the CLASSIC list renders it as its
+        // first row so the screen stays one calm list.
+        header = { `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip() }
+    )
 
     if (showWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
         UniversalWidgetGallerySheet(
