@@ -69,7 +69,14 @@ internal fun ClassicHomeBody(
     onOpenTasks: () -> Unit,
     onCustomizeWidgets: (() -> Unit)? = null,
     bottomClearance: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /**
+     * The edition-agnostic quick-access strip (Quick Capture, Brain Dump Inbox, Timetable
+     * Import, evening review), passed in by the caller so CLASSIC stays a calm list and the
+     * strip still sits at the top of it on every edition. Renders nothing when its actions
+     * are absent.
+     */
+    header: (@Composable () -> Unit)? = null
 ) {
     val tokens = LocalEditionDesignTokens.current
     val colors = ExecutingTheme.colors
@@ -127,11 +134,8 @@ internal fun ClassicHomeBody(
         // A 0% ring over an empty day is a dashboard reporting nothing; the empty line below
         // already says it once, in words.
         if (totalCount > 0) {
-            // The edition-agnostic quick-access strip (Quick Capture, Brain Dump Inbox,
-            // Timetable Import, evening review). It reads LocalPhase4Actions and renders nothing
-            // when that is absent, so it costs the calm CLASSIC list nothing.
-            item(key = "smart_productivity_strip") {
-                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
+            if (header != null) {
+                item(key = "smart_productivity_strip") { header() }
             }
 
             item(key = "classic_ring") {

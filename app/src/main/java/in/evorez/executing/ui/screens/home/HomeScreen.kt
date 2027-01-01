@@ -550,7 +550,10 @@ fun HomeScreen(
             replacingWidgetId = null
             showWidgetGallery = true
         },
-        bottomClearance = bottomClearance
+        bottomClearance = bottomClearance,
+        // The quick-access strip every edition carries; the CLASSIC list renders it as its
+        // first row so the screen stays one calm list.
+        header = { `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip() }
     )
 
     if (showWidgetGallery && `in`.evorez.executing.ui.components.widgets.WidgetCustomizationPolicy.isCustomizationEnabled(settings)) {
