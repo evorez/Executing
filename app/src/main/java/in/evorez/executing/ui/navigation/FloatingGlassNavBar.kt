@@ -557,7 +557,7 @@ fun FloatingGlassNavBar(
                                 )
                             )
                         }
-                        val save = drawContext.canvas.save()
+                        drawContext.canvas.save()
                         drawContext.canvas.clipPath(clip)
                         drawRect(
                             brush = Brush.verticalGradient(
@@ -572,7 +572,7 @@ fun FloatingGlassNavBar(
                             size = Size(lensW, band),
                             alpha = g
                         )
-                        drawContext.canvas.restoreToCount(save)
+                        drawContext.canvas.restore()
                     }
                     drawRoundRect(
                         color = surface.lensLiftRim,

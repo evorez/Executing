@@ -73,11 +73,6 @@ class NavOuterGlowView @JvmOverloads constructor(
 
     init {
         setWillNotDraw(false)
-        // Compose children (the navigation pill) are allowed to draw outside this view's bounds:
-        // CLASSIC's pill lifts above the bar's top edge while it travels, exactly like
-        // BitChord's GlassSelectionPill. Everything this view draws itself still clips to its own
-        // bounds, so the glass capsule keeps its shape.
-        clipChildren = false
     }
 
     fun updateStyle(isDarkTheme: Boolean, accentArgb: Int) {
@@ -874,6 +869,11 @@ class LiquidGlassView @JvmOverloads constructor(
 
     init {
         setWillNotDraw(false)
+        // The Compose navigation pill is allowed to draw outside this view's bounds: CLASSIC's
+        // pill lifts above the bar's top edge while it travels, exactly like BitChord's
+        // GlassSelectionPill. Everything this view draws itself still clips to its own bounds, so
+        // the glass capsule keeps its shape.
+        clipChildren = false
     }
 
     fun isActiveBlur(): Boolean = !isOpaqueBypass && sourceLayout != null

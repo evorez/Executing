@@ -105,17 +105,18 @@ fun editionNavSurface(edition: AppEdition): FloatingNavSurface {
         // 62dp capsule. The tint is the same white/black pair BitChord's glass uses, mixed over
         // the edition's elevated surface so it stays legible on every background.
         AppEdition.CLASSIC -> FloatingNavSurface(
-            glassTint = if (isDark) Color(0x66121212) else Color(0x80FAFAFA),
+            // BitChord's glass: neutral tint, 50% light / 40% dark.
+            glassTint = if (isDark) Color.Black.copy(alpha = 0.40f) else Color.White.copy(alpha = 0.50f),
             // Flat fill at rest, exactly BitChord's glassIndicatorColor (white .50 light / .14
             // dark); no rim and no glow until the pill lifts.
-            lensFill = if (isDark) Color(0x24FFFFFF) else Color(0x80FFFFFF),
-            lensHighlight = if (isDark) Color(0x24FFFFFF) else Color(0x80FFFFFF),
+            lensFill = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.50f),
+            lensHighlight = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.50f),
             lensRim = Color.Transparent,
             lensGlow = Color.Transparent,
             activeInk = if (isDark) Color.White else Color.Black,
             inactiveInk = if (isDark) Color.White else Color.Black,
-            flatFill = if (isDark) Color(0x24FFFFFF) else Color(0x80FFFFFF),
-            flatRing = if (isDark) Color(0x40FFFFFF) else Color(0x33FFFFFF),
+            flatFill = if (isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.50f),
+            flatRing = if (isDark) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.20f),
             barHeight = 62.dp,
             selectedWeight = 1.0f,
             uppercaseSelectedLabel = false,
