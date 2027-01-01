@@ -1,32 +1,41 @@
 package `in`.evorez.executing.ui.preview
 
-import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
+import `in`.evorez.executing.data.preferences.AppSettings
+import `in`.evorez.executing.domain.model.AppEdition
+import `in`.evorez.executing.domain.model.BaseAppearance
+import `in`.evorez.executing.ui.components.ExecutingCard
+import `in`.evorez.executing.ui.components.ExecutingSecondaryButton
+import `in`.evorez.executing.ui.navigation.EngineNavBar
+import `in`.evorez.executing.ui.navigation.EditionNavItem
+import `in`.evorez.executing.ui.screens.aura.AuraTab
+import `in`.evorez.executing.ui.screens.aura.LocalAuraColors
+import `in`.evorez.executing.ui.screens.aura.buildAuraPalette
+import `in`.evorez.executing.ui.theme.ExecutingTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import `in`.evorez.executing.data.preferences.AppSettings
-import `in`.evorez.executing.domain.model.AppEdition
-import `in`.evorez.executing.domain.model.BaseAppearance
-import `in`.evorez.executing.ui.components.ExecutingCard
-import `in`.evorez.executing.ui.components.ExecutingSecondaryButton
-import `in`.evorez.executing.ui.theme.ExecutingTheme
 
 /**
  * Design-system previews: one kitchen-sink composition rendered through the real
@@ -192,6 +201,66 @@ private fun PreviewRtl() {
         PreviewInTheme(
             AppSettings(appEdition = AppEdition.VERTEX, vertexDarkMode = true),
             "Vertex · RTL"
+        )
+    }
+}
+
+/**
+ * Aura's own Liquid Glass navigation capsule, light and dark, with the glass path on.
+ * Tooling only — the bar is an internal Aura surface, so these previews are the only place it is
+ * rendered outside a device.
+ */
+@Preview(name = "Aura nav · Light", showBackground = true, widthDp = 360, heightDp = 140)
+@Composable
+private fun PreviewAuraNavLight() {
+    ExecutingTheme(settings = AppSettings(appEdition = AppEdition.AURA, baseAppearance = BaseAppearance.WHITE)) {
+        val palette = buildAuraPalette(isDark = false)
+        CompositionLocalProvider(LocalAuraColors provides palette) {
+            AuraNavPreviewFrame()
+        }
+    }
+}
+
+@Preview(name = "Aura nav · Dark", showBackground = true, widthDp = 360, heightDp = 140)
+@Composable
+private fun PreviewAuraNavDark() {
+    ExecutingTheme(settings = AppSettings(appEdition = AppEdition.AURA, baseAppearance = BaseAppearance.AMOLED)) {
+        val palette = buildAuraPalette(isDark = true)
+        CompositionLocalProvider(LocalAuraColors provides palette) {
+            AuraNavPreviewFrame()
+        }
+    }
+}
+
+@Composable
+private fun AuraNavPreviewFrame() {
+    val palette = LocalAuraColors.current
+    val tabs = AuraTab.entries
+    val items = remember {
+        tabs.map { EditionNavItem(it.label, it.icon, it.icon) }
+    }
+    val descriptions = listOf(
+        stringResource(R.string.a11y_aura_tab_today),
+        stringResource(R.string.a11y_aura_tab_habits),
+        stringResource(R.string.a11y_aura_tab_planner),
+        stringResource(R.string.a11y_aura_tab_insights)
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.bgTop)
+            .padding(vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        EngineNavBar(
+            items = items,
+            selectedIndex = 0,
+            onSelectIndex = {},
+            tabDescriptions = descriptions,
+            modifier = Modifier
+                .width(320.dp)
+                .height(64.dp),
+            hostedInExternalPill = true
         )
     }
 }

@@ -1,0 +1,214 @@
+/* ==========================================================================
+   VERTEX — Precision OS
+   ========================================================================== */
+
+.phone[data-variant="vertex"] { --mono-tracking: .02em; }
+
+.vx-head { padding-top: 12px; }
+.vx-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.vx-code {
+  font-family: var(--font-num); font-size: 10.5px; font-weight: 600; letter-spacing: .12em;
+  color: var(--accent); text-transform: uppercase;
+}
+.vx-title {
+  font-family: var(--font-display); font-size: 32px; font-weight: 600; letter-spacing: -.02em;
+  margin: 4px 0 0; line-height: 1;
+}
+/* 48dp hit area, drawn as a 42dp tile via ::before so the header stays tight */
+.vx-iconbtn {
+  position: relative; width: 48px; height: 48px; display: grid; place-items: center;
+  background: none; border: 0; color: var(--fg-2); cursor: pointer; margin: -4px -4px -4px 0;
+}
+.vx-iconbtn::before {
+  content: ""; position: absolute; inset: 4px; border-radius: 10px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.vx-iconbtn svg { position: relative; }
+.vx-iconbtn:active { transform: scale(.95); }
+
+/* modular tiles */
+.vx-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
+.vx-tile {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+}
+.vx-tile--metric { grid-column: 1 / -1; }
+.vx-tile-label {
+  font-family: var(--font-num); font-size: 9.5px; font-weight: 600; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--fg-3);
+}
+.vx-metric {
+  font-family: var(--font-display); font-size: 54px; font-weight: 600; letter-spacing: -.04em;
+  line-height: 1; margin-top: 8px; font-variant-numeric: tabular-nums; color: var(--fg);
+}
+.vx-metric span { font-size: 22px; color: var(--fg-3); margin-left: 2px; }
+.vx-metric-sub { font-family: var(--font-num); font-size: 11px; color: var(--fg-2); margin-top: 6px; }
+.vx-bar { height: 3px; border-radius: 99px; background: var(--surface-2); margin-top: 12px; overflow: hidden; }
+.vx-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width 340ms var(--ease-out); }
+.vx-stat {
+  font-family: var(--font-display); font-size: 26px; font-weight: 600; letter-spacing: -.03em;
+  margin-top: 8px; font-variant-numeric: tabular-nums;
+}
+.vx-stat span { font-size: 13px; color: var(--fg-3); }
+.vx-stat-sub { font-family: var(--font-num); font-size: 10px; color: var(--fg-3); margin-top: 4px; }
+
+.vx-actions { margin-top: 14px; }
+.vx-next {
+  display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 13px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+}
+.vx-next-main { flex: 1; min-width: 0; }
+.vx-next-title { font-size: 14.5px; font-weight: 600; letter-spacing: -.01em; }
+.vx-next-sub { font-family: var(--font-num); font-size: 10.5px; color: var(--fg-3); margin-top: 3px; }
+.vx-btn {
+  font-family: var(--font-num); font-size: 11px; font-weight: 600; letter-spacing: .08em;
+  text-transform: uppercase; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--fg); cursor: pointer; display: inline-flex;
+  align-items: center; justify-content: center; gap: 7px; min-height: 48px; white-space: nowrap;
+}
+.vx-btn--sm { padding: 9px 12px; border-color: transparent; background: var(--accent); color: var(--accent-ink); }
+.vx-btn:active { transform: scale(.96); }
+
+/* section heading */
+.vx-section {
+  display: flex; align-items: baseline; justify-content: space-between;
+  font-family: var(--font-num); font-size: 10px; font-weight: 600; letter-spacing: .12em;
+  text-transform: uppercase; color: var(--fg-3); margin: 22px 0 10px;
+}
+.vx-section em { font-style: normal; color: var(--fg-3); }
+
+/* operational queue / timeline */
+.vx-queue { display: flex; flex-direction: column; }
+.vx-q-row {
+  display: flex; align-items: center; gap: 11px; padding: 11px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.vx-q-row:last-child { border-bottom: 0; }
+.vx-q-time { font-size: 11px; font-weight: 500; color: var(--fg-3); width: 42px; flex: none; }
+.vx-q-dot { width: 7px; height: 7px; border-radius: 99px; background: var(--fg-3); flex: none; }
+.vx-q-dot[data-state="COMPLETED"] { background: var(--done); }
+.vx-q-dot[data-state="MISSED"] { background: var(--missed); }
+.vx-q-dot[data-state="INTENTIONALLY_SKIPPED"] { background: var(--skipped); }
+.vx-q-dot[data-state="PARTIALLY_COMPLETED"] { background: var(--partial); }
+.vx-q-main { flex: 1; min-width: 0; }
+.vx-q-title { font-size: 13.5px; font-weight: 500; letter-spacing: -.005em; color: var(--fg); }
+.vx-q-row[data-state="COMPLETED"] .vx-q-title,
+.vx-q-row[data-state="INTENTIONALLY_SKIPPED"] .vx-q-title { color: var(--fg-3); }
+.vx-q-sub { font-family: var(--font-num); font-size: 10px; color: var(--fg-3); margin-top: 2px; }
+.vx-q-row .check { margin: -8px -4px -8px 0; }
+
+/* map */
+.vx-card {
+  margin-top: 18px; background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; padding: 14px;
+}
+.vx-map { display: flex; flex-direction: column; gap: 3px; }
+.vx-map-head { display: grid; grid-template-columns: 124px repeat(7, 1fr); margin-bottom: 6px; }
+.vx-map-day {
+  font-family: var(--font-num); font-size: 9.5px; font-weight: 600; letter-spacing: .06em;
+  color: var(--fg-3); background: none; border: 0; cursor: pointer; padding: 5px 0;
+  border-radius: 6px; text-transform: uppercase; min-height: 48px;
+}
+.vx-map-day.is-sel { color: var(--accent); background: var(--accent-soft); }
+.vx-map-row { display: grid; grid-template-columns: 124px repeat(7, 1fr); align-items: start; gap: 3px; }
+.vx-map-label {
+  font-size: 11.5px; padding-top: 12px; color: var(--fg-2); padding-right: 8px; line-height: 1.25;
+}
+/* Seven columns across a 360dp screen cap the cell width at ~33dp, so this
+   control cannot reach the 48dp guideline; it is 33x44dp and clears the
+   WCAG 2.2 AA 24dp minimum. The header day buttons share the column width.
+   Called out in the delivery notes rather than hidden. */
+.vx-cell {
+  height: 44px; border-radius: 6px; border: 0; background: var(--surface-2); cursor: pointer;
+  display: grid; place-items: center; color: var(--accent-ink); padding: 0;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+.vx-cell:active { transform: scale(.9); }
+.vx-cell[data-state="COMPLETED"] { background: var(--done); }
+.vx-cell[data-state="PARTIALLY_COMPLETED"] { background: var(--partial); opacity: .55; }
+.vx-cell[data-state="INTENTIONALLY_SKIPPED"] { background: transparent; border: 1.5px solid var(--skipped); }
+.vx-cell[data-state="MISSED"] { background: transparent; border: 1.5px solid var(--missed); }
+.vx-cell[data-state="PENDING"] {
+  background: transparent; border: 1.5px solid var(--line);
+}
+.vx-cell[data-state="NOT_SCHEDULED"] {
+  background: transparent; border: 0; position: relative; cursor: default;
+}
+.vx-cell[data-state="NOT_SCHEDULED"]::after {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 1.5px;
+  transform: translate(-50%, -50%); background: var(--line); border-radius: 1px;
+}
+.vx-cell svg { width: 11px; height: 11px; stroke-width: 2.6; }
+.vx-legend {
+  display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding-top: 10px;
+  border-top: 1px solid var(--line-2); font-family: var(--font-num); font-size: 9px;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3);
+}
+.vx-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.vx-sw { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+.vx-sw--done { background: var(--done); }
+.vx-sw--partial { background: var(--partial); }
+.vx-sw--missed { border: 1.5px solid var(--missed); }
+.vx-sw--skipped { border: 1.5px solid var(--skipped); }
+.vx-sw--none { background: var(--line); height: 1.5px; }
+
+.vx-strip {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+}
+.vx-strip-item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.vx-strip-value {
+  font-family: var(--font-display); font-size: 22px; font-weight: 600; letter-spacing: -.02em;
+  margin-top: 6px; font-variant-numeric: tabular-nums;
+}
+
+/* command mode */
+.vx-cmd-head { padding-top: 12px; }
+.vx-cmd-sub { font-family: var(--font-num); font-size: 12px; color: var(--fg-2); margin-top: 8px; }
+.vx-cmd-palette {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 16px; padding: 13px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  color: var(--fg-2); font: inherit; cursor: pointer; min-height: 48px;
+}
+.vx-cmd-palette:active { transform: scale(.99); }
+.vx-cmd-palette-ic { display: grid; place-items: center; color: var(--fg-3); }
+.vx-cmd-palette-t { flex: 1; text-align: left; font-size: 13.5px; }
+.vx-cmd-palette-k {
+  font-family: var(--font-num); font-size: 10px; color: var(--fg-3);
+  border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px;
+}
+.vx-cmd-list { display: flex; flex-direction: column; }
+.vx-cmd-row {
+  display: flex; align-items: center; gap: 12px; padding: 12px 0;
+  border-bottom: 1px solid var(--line-2);
+}
+.vx-cmd-row:last-child { border-bottom: 0; }
+.vx-cmd-num {
+  font-family: var(--font-num); font-size: 11px; font-weight: 600; color: var(--fg-3);
+  width: 20px; flex: none;
+}
+.vx-cmd-main { flex: 1; min-width: 0; }
+.vx-cmd-title { font-size: 15px; font-weight: 500; letter-spacing: -.01em; }
+.vx-cmd-list--muted .vx-cmd-title { color: var(--fg-3); }
+.vx-cmd-sub { font-family: var(--font-num); font-size: 10.5px; color: var(--fg-3); margin-top: 2px; }
+.vx-cmd-key {
+  position: relative; width: 48px; height: 48px; display: grid; place-items: center;
+  background: none; border: 0; color: var(--fg-2); cursor: pointer; flex: none;
+  margin: -5px -5px -5px 0;
+}
+.vx-cmd-key::before {
+  content: ""; position: absolute; inset: 5px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--line);
+}
+.vx-cmd-key svg { position: relative; width: 17px; height: 17px; }
+.vx-cmd-key:active { transform: scale(.92); }
+.vx-cmd-row[data-state="MISSED"] .vx-cmd-sub { color: var(--missed); }
+.vx-cmd-row[data-state="INTENTIONALLY_SKIPPED"] .vx-cmd-sub { color: var(--skipped); }
+.vx-cmd-row[data-state="PARTIALLY_COMPLETED"] .vx-cmd-sub { color: var(--partial); }
+
+/* empty */
+.vx-empty { padding-top: 54px; }
+.vx-empty-mark {
+  width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center;
+  background: var(--surface); border: 1px solid var(--line); color: var(--fg-3); margin-bottom: 18px;
+}
+.vx-h2 { font-size: 20px; font-weight: 600; letter-spacing: -.02em; margin: 0; }
+.vx-note { font-size: 13px; color: var(--fg-2); line-height: 1.5; margin: 8px 0 18px; max-width: 280px; }

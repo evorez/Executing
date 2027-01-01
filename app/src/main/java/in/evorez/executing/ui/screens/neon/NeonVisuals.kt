@@ -2,7 +2,6 @@ package `in`.evorez.executing.ui.screens.neon
 
 import androidx.compose.ui.res.stringResource
 import `in`.evorez.executing.R
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -28,8 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
@@ -39,7 +36,6 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.WorkOutline
 import androidx.compose.material.icons.outlined.AutoStories
@@ -47,16 +43,12 @@ import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.CalendarToday
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -91,7 +83,7 @@ import `in`.evorez.executing.ui.components.HomeRankHeaderBadge
 import `in`.evorez.executing.ui.components.executingTopSafePadding
 import `in`.evorez.executing.ui.components.outwardGlassShadow
 import `in`.evorez.executing.ui.navigation.EditionNavItem
-import `in`.evorez.executing.ui.navigation.EditionChromeNavBar
+import `in`.evorez.executing.ui.navigation.EngineNavBar
 import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import `in`.evorez.executing.ui.theme.ExecutingFonts
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -721,7 +713,7 @@ fun NeonBottomNavBar(
             NeonTab.PROFILE -> 0
         }
     }
-    EditionChromeNavBar(
+    EngineNavBar(
         items = items,
         selectedIndex = selectedIndex,
         onSelectIndex = { idx ->
@@ -737,23 +729,6 @@ fun NeonBottomNavBar(
                 }
             }
         },
-        containerColor = palette.navBg,
-        containerBorderColor = palette.cardBorder,
-        lensFillBrush = Brush.linearGradient(
-            listOf(
-                palette.magenta.copy(alpha = 0.34f),
-                palette.cyan.copy(alpha = 0.30f)
-            )
-        ),
-        lensBorderBrush = SolidColor(palette.cyan.copy(alpha = 0.72f)),
-        activeContentColor = if (palette.isDark) palette.cyan else palette.violet,
-        inactiveContentColor = palette.inkMuted,
-        containerCornerRadius = 999.dp,
-        lensCornerRadius = 999.dp,
-        horizontalMargin = 18.dp,
-        verticalMargin = 10.dp,
-        navHeight = 64.dp,
-        shadowElevation = if (palette.isDark) 14.dp else 6.dp,
         iconSize = 22.dp,
         labelFontSize = 11.5.sp,
         hostedInExternalPill = hostedInExternalPill,

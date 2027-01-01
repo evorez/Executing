@@ -587,20 +587,43 @@ fun FocusScreen(
                 }
             }
 
-            // Clean 4-pill section switcher
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = ExecutingSpacing.md, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(FocusSectionTab.entries, key = { it.name }) { tab ->
-                    ExecutingPillChip(
-                        label = tab.label,
-                        selected = activeSection == tab,
-                        onClick = {
-                            haptics.segmentSwitch()
-                            activeSection = tab
+            // Focus section switcher. Eligible editions get one edition-specific segmented control
+            // (Classic sliding indicator, Vertex accent rail, Neon expanding capsules, Aura Liquid
+            // Glass bubble); the frozen editions keep the original loose pill chips untouched.
+            if (focusUsesEditionSegmented()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ExecutingSpacing.md, vertical = 4.dp)
+                ) {
+                    FocusEditionSegmented(
+                        items = remember { FocusSectionTab.entries.map { it.label } },
+                        selectedIndex = FocusSectionTab.entries.indexOf(activeSection),
+                        onSelect = { idx ->
+                            FocusSectionTab.entries.getOrNull(idx)?.let { tab ->
+                                if (tab != activeSection) {
+                                    haptics.segmentSwitch()
+                                    activeSection = tab
+                                }
+                            }
                         }
                     )
+                }
+            } else {
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = ExecutingSpacing.md, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(FocusSectionTab.entries, key = { it.name }) { tab ->
+                        ExecutingPillChip(
+                            label = tab.label,
+                            selected = activeSection == tab,
+                            onClick = {
+                                haptics.segmentSwitch()
+                                activeSection = tab
+                            }
+                        )
+                    }
                 }
             }
 
@@ -747,54 +770,115 @@ fun FocusScreen(
 
                         // Mode Switcher
                         item(key = "mode_switcher") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                FocusModeType.entries.forEach { mode ->
-                                    ExecutingPillChip(
-                                        label = when (mode) {
-                                            FocusModeType.POMODORO -> "Pomodoro"
-                                            FocusModeType.COUNTDOWN -> "Countdown"
-                                            FocusModeType.STOPWATCH -> "Stopwatch"
-                                        },
-                                        selected = selectedMode == mode,
-                                        onClick = {
-                                            if (!hasActiveSession) {
+                            if (focusUsesEditionSegmented()) {
+                                FocusEditionSegmented(
+                                    items = remember {
+                                        FocusModeType.entries.map { mode ->
+                                            when (mode) {
+                                                FocusModeType.POMODORO -> "Pomodoro"
+                                                FocusModeType.COUNTDOWN -> "Countdown"
+                                                FocusModeType.STOPWATCH -> "Stopwatch"
+                                            }
+                                        }
+                                    },
+                                    selectedIndex = FocusModeType.entries.indexOf(selectedMode),
+                                    enabled = !hasActiveSession,
+                                    onSelect = { idx ->
+                                        FocusModeType.entries.getOrNull(idx)?.let { mode ->
+                                            if (mode != selectedMode && !hasActiveSession) {
                                                 haptics.segmentSwitch()
                                                 selectedMode = mode
                                                 selectedPhase = FocusSessionPhase.WORK
-                                                onUpdateSettings { it.copy(activeFocusMode = mode.name, activeFocusPhase = FocusSessionPhase.WORK.name) }
+                                                onUpdateSettings {
+                                                    it.copy(
+                                                        activeFocusMode = mode.name,
+                                                        activeFocusPhase = FocusSessionPhase.WORK.name
+                                                    )
+                                                }
                                             }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                        }
+                                    }
+                                )
+                            } else {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    FocusModeType.entries.forEach { mode ->
+                                        ExecutingPillChip(
+                                            label = when (mode) {
+                                                FocusModeType.POMODORO -> "Pomodoro"
+                                                FocusModeType.COUNTDOWN -> "Countdown"
+                                                FocusModeType.STOPWATCH -> "Stopwatch"
+                                            },
+                                            selected = selectedMode == mode,
+                                            onClick = {
+                                                if (!hasActiveSession) {
+                                                    haptics.segmentSwitch()
+                                                    selectedMode = mode
+                                                    selectedPhase = FocusSessionPhase.WORK
+                                                    onUpdateSettings {
+                                                        it.copy(
+                                                            activeFocusMode = mode.name,
+                                                            activeFocusPhase = FocusSessionPhase.WORK.name
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
                                 }
                             }
                         }
 
                         if (selectedMode == FocusModeType.POMODORO) {
                             item(key = "pomodoro_phases") {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    FocusSessionPhase.entries.forEach { phase ->
-                                        ExecutingPillChip(
-                                            label = when (phase) {
-                                                FocusSessionPhase.WORK -> "Work"
-                                                FocusSessionPhase.SHORT_BREAK -> "Short Break"
-                                                FocusSessionPhase.LONG_BREAK -> "Long Break"
-                                            },
-                                            selected = selectedPhase == phase,
-                                            onClick = {
-                                                if (!hasActiveSession) {
+                                if (focusUsesEditionSegmented()) {
+                                    FocusEditionSegmented(
+                                        items = remember {
+                                            FocusSessionPhase.entries.map { phase ->
+                                                when (phase) {
+                                                    FocusSessionPhase.WORK -> "Work"
+                                                    FocusSessionPhase.SHORT_BREAK -> "Short Break"
+                                                    FocusSessionPhase.LONG_BREAK -> "Long Break"
+                                                }
+                                            }
+                                        },
+                                        selectedIndex = FocusSessionPhase.entries.indexOf(selectedPhase),
+                                        enabled = !hasActiveSession,
+                                        onSelect = { idx ->
+                                            FocusSessionPhase.entries.getOrNull(idx)?.let { phase ->
+                                                if (phase != selectedPhase && !hasActiveSession) {
+                                                    haptics.segmentSwitch()
                                                     selectedPhase = phase
                                                     onUpdateSettings { it.copy(activeFocusPhase = phase.name) }
                                                 }
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        FocusSessionPhase.entries.forEach { phase ->
+                                            ExecutingPillChip(
+                                                label = when (phase) {
+                                                    FocusSessionPhase.WORK -> "Work"
+                                                    FocusSessionPhase.SHORT_BREAK -> "Short Break"
+                                                    FocusSessionPhase.LONG_BREAK -> "Long Break"
+                                                },
+                                                selected = selectedPhase == phase,
+                                                onClick = {
+                                                    if (!hasActiveSession) {
+                                                        selectedPhase = phase
+                                                        onUpdateSettings { it.copy(activeFocusPhase = phase.name) }
+                                                    }
+                                                },
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                        }
                                     }
                                 }
                             }

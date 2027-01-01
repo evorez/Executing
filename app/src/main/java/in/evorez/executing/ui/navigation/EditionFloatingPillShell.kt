@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.ui.components.LocalExecutingSafeInsets
 import `in`.evorez.executing.ui.theme.ExecutingTheme
 import kotlin.math.abs
@@ -57,6 +58,16 @@ object EditionNavbarLayout {
 
     fun pillHeightDp(showNavLabels: Boolean): Float = if (showNavLabels) 64f else 54f
 
+    /**
+     * BitChord's glass navbar capsule is 62dp when it carries labels — the height its
+     * `GlassNavBar` uses. Only CLASSIC wears that navbar; every other edition keeps the
+     * 64dp/54dp capsule above, so nothing outside CLASSIC moves.
+     */
+    fun pillHeightDp(showNavLabels: Boolean, edition: AppEdition): Float = when {
+        edition == AppEdition.CLASSIC && showNavLabels -> 62f
+        else -> pillHeightDp(showNavLabels)
+    }
+
     fun pillBottomMarginPx(navBarBottomInsetPx: Int, density: Float): Int =
         navBarBottomInsetPx + (PillBottomMarginDp.value * density).roundToInt()
 
@@ -65,9 +76,10 @@ object EditionNavbarLayout {
         showNavLabels: Boolean,
         pillVisible: Boolean,
         showNavBar: Boolean,
-        hasFab: Boolean
+        hasFab: Boolean,
+        edition: AppEdition = AppEdition.CLASSIC
     ): Dp {
-        val navHeightDp = pillHeightDp(showNavLabels).dp
+        val navHeightDp = pillHeightDp(showNavLabels, edition).dp
         val fabExtra = if (hasFab && showNavBar) 66.dp else 0.dp
         return if (pillVisible) {
             navBarBottomInsetDp + PillBottomMarginDp + navHeightDp + ContentClearanceAbovePillDp + fabExtra
@@ -80,9 +92,10 @@ object EditionNavbarLayout {
         navBarBottomInsetPx: Int,
         showNavLabels: Boolean,
         pillVisible: Boolean,
-        density: Float
+        density: Float,
+        edition: AppEdition = AppEdition.CLASSIC
     ): Int {
-        val navHeightPx = (pillHeightDp(showNavLabels) * density).roundToInt()
+        val navHeightPx = (pillHeightDp(showNavLabels, edition) * density).roundToInt()
         val gapPx = (FabClearanceAbovePillDp.value * density).roundToInt()
         return if (pillVisible) {
             pillBottomMarginPx(navBarBottomInsetPx, density) + navHeightPx + gapPx
@@ -94,8 +107,9 @@ object EditionNavbarLayout {
     fun hideOffsetPx(
         navBarBottomInsetPx: Int,
         showNavLabels: Boolean,
-        density: Float
-    ): Float = (PillBottomMarginDp.value + pillHeightDp(showNavLabels) + 38f) * density + navBarBottomInsetPx
+        density: Float,
+        edition: AppEdition = AppEdition.CLASSIC
+    ): Float = (PillBottomMarginDp.value + pillHeightDp(showNavLabels, edition) + 38f) * density + navBarBottomInsetPx
 }
 
 /**
@@ -145,7 +159,8 @@ fun EditionFloatingPillShell(
         showNavLabels = settings.showNavLabels,
         pillVisible = effectiveVisible,
         showNavBar = showNavBar,
-        hasFab = hasFab
+        hasFab = hasFab,
+        edition = settings.appEdition
     )
 
     val hideThresholdPx = with(composeDensity) { 42.dp.toPx() }
@@ -271,7 +286,7 @@ fun EditionFloatingPillShell(
             backdropSource.addView(contentComposeView)
             rootFrame.addView(backdropSource)
 
-            val initNavH = (EditionNavbarLayout.pillHeightDp(showLabelsState.value) * density).roundToInt()
+            val initNavH = (EditionNavbarLayout.pillHeightDp(showLabelsState.value, resolvedState.value.edition) * density).roundToInt()
             val initW = minOf(
                 (ctx.resources.displayMetrics.widthPixels - horizMarginPx * 2).coerceAtLeast(1),
                 maxWidthPx
@@ -279,7 +294,8 @@ fun EditionFloatingPillShell(
             val initHideOffsetPx = EditionNavbarLayout.hideOffsetPx(
                 navBarBottomInsetPx = navBarBottomInsetPx,
                 showNavLabels = showLabelsState.value,
-                density = density
+                density = density,
+                edition = resolvedState.value.edition
             )
             val initVisible = effectiveVisibleState.value
             val initResolved = resolvedState.value
@@ -320,6 +336,9 @@ fun EditionFloatingPillShell(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.MATCH_PARENT
                 )
+                // CLASSIC's pill lifts above the capsule while it travels; the radius of the bar's
+                // own corners still clips the resting pill to the capsule.
+                clipChildren = false
                 ViewCompat.setOnApplyWindowInsetsListener(this) { _, _ -> WindowInsetsCompat.CONSUMED }
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
                 setParentCompositionContext(parentComposition)
@@ -351,7 +370,8 @@ fun EditionFloatingPillShell(
                 navBarBottomInsetPx = navBarBottomInsetPx,
                 showNavLabels = showLabelsState.value,
                 pillVisible = initVisible,
-                density = density
+                density = density,
+                edition = resolvedState.value.edition
             )
             val fabCompose = ComposeView(ctx).apply {
                 layoutParams = FrameLayout.LayoutParams(
@@ -378,7 +398,7 @@ fun EditionFloatingPillShell(
                     .takeIf { it > 0 }
                     ?: (ctx.resources.displayMetrics.widthPixels - horizMarginPx * 2)
                 val targetW = minOf(availableW.coerceAtLeast(1), maxWidthPx)
-                val targetH = (EditionNavbarLayout.pillHeightDp(showLabelsState.value) * density).roundToInt()
+                val targetH = (EditionNavbarLayout.pillHeightDp(showLabelsState.value, resolvedState.value.edition) * density).roundToInt()
                 val targetBottom = EditionNavbarLayout.pillBottomMarginPx(viewRefs.navBarBottomInsetPx, density)
 
                 val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
@@ -497,7 +517,7 @@ fun EditionFloatingPillShell(
                     .takeIf { it > 0 }
                     ?: (rootFrame.resources.displayMetrics.widthPixels - horizMarginPx * 2)
                 val targetW = minOf(availableW.coerceAtLeast(1), maxWidthPx)
-                val targetH = (EditionNavbarLayout.pillHeightDp(settings.showNavLabels) * viewDensity).roundToInt()
+                val targetH = (EditionNavbarLayout.pillHeightDp(settings.showNavLabels, settings.appEdition) * viewDensity).roundToInt()
                 val targetBottom = EditionNavbarLayout.pillBottomMarginPx(navBarBottomInsetPx, viewDensity)
 
                 val lp = liquidGlass.layoutParams as FrameLayout.LayoutParams
@@ -522,7 +542,8 @@ fun EditionFloatingPillShell(
                 navBarBottomInsetPx = navBarBottomInsetPx,
                 showNavLabels = settings.showNavLabels,
                 pillVisible = effectiveVisible,
-                density = viewDensity
+                density = viewDensity,
+                edition = settings.appEdition
             )
             (fabCompose.layoutParams as? FrameLayout.LayoutParams)?.let { fLp ->
                 if (fLp.bottomMargin != fabTargetBottom) {
@@ -537,7 +558,8 @@ fun EditionFloatingPillShell(
                 val hideOffsetPx = EditionNavbarLayout.hideOffsetPx(
                     navBarBottomInsetPx = navBarBottomInsetPx,
                     showNavLabels = settings.showNavLabels,
-                    density = viewDensity
+                    density = viewDensity,
+                    edition = settings.appEdition
                 )
                 val targetTranslation = if (effectiveVisible) 0f else hideOffsetPx
                 val targetAlpha = if (effectiveVisible) 1f else 0f

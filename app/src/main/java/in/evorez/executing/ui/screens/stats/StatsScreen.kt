@@ -71,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.data.db.FocusSessionEntity
 import `in`.evorez.executing.data.db.GoalWithMilestones
+import `in`.evorez.executing.ui.components.ClassicSegmentedControl
 import `in`.evorez.executing.ui.components.LocalPhase4Actions
 import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.data.db.HabitLogEntity
@@ -488,42 +489,20 @@ fun StatsScreen(
                 )
             }
 
-            // Segmented Weekly | Monthly Pill
+            // Segmented Weekly | Monthly control — the shared Classic segmented control owns the
+            // sliding indicator; a 6dp accent rail was the old per-item fill, which snapped.
             item(key = "period_tabs") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(ExecutingRadii.pill))
-                        .background(colors.surfaceRecessed)
-                        .border(ExecutingBorders.hairline, colors.borderSubtle, RoundedCornerShape(ExecutingRadii.pill))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    listOf("Weekly", "Monthly").forEachIndexed { idx, label ->
-                        val selected = periodTab == idx
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(ExecutingRadii.pill))
-                                .background(if (selected) colors.accent else colors.surfaceRecessed)
-                                .clickable {
-                                    haptics.segmentSwitch()
-                                    periodTab = idx
-                                    periodOffset = 0
-                                }
-                                .padding(vertical = 9.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                ),
-                                color = if (selected) colors.onAccent else colors.textSecondary
-                            )
-                        }
+                val weeklyLabel = stringResource(R.string.ui_weekly)
+                val monthlyLabel = stringResource(R.string.ui_monthly)
+                ClassicSegmentedControl(
+                    items = remember(weeklyLabel, monthlyLabel) { listOf(weeklyLabel, monthlyLabel) },
+                    selectedIndex = periodTab,
+                    onSelect = { idx ->
+                        haptics.segmentSwitch()
+                        periodTab = idx
+                        periodOffset = 0
                     }
-                }
+                )
             }
 
             // Minimal Date Navigator Bar (<  7 Dec – 13 Dec, 2026  >  Today)
