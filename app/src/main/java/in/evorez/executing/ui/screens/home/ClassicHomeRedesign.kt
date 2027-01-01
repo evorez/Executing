@@ -124,13 +124,17 @@ internal fun ClassicHomeBody(
             }
         }
 
-        item(key = "classic_ring") {
-            ClassicRingBlock(
-                fraction = fraction,
-                completedCount = completedCount,
-                totalCount = totalCount,
-                streakDays = streakDays
-            )
+        // A 0% ring over an empty day is a dashboard reporting nothing; the empty line below
+        // already says it once, in words.
+        if (totalCount > 0) {
+            item(key = "classic_ring") {
+                ClassicRingBlock(
+                    fraction = fraction,
+                    completedCount = completedCount,
+                    totalCount = totalCount,
+                    streakDays = streakDays
+                )
+            }
         }
 
         item(key = "classic_week") {

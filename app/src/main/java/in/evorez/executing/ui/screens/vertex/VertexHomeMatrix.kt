@@ -105,23 +105,27 @@ internal fun VertexHomeRedesign(
                 pct = executionSummary.first,
                 deltaLabel = executionSummary.second,
                 bars = executionSummary.third,
+                hasPlan = activeHabits.isNotEmpty(),
                 onOpenScoreStats = onOpenScoreStats
             )
         }
 
-        item(key = "vertex_matrix") {
-            VertexWeeklyMatrix(
+        if (activeHabits.isNotEmpty()) {
+            item(key = "vertex_matrix") {
+                VertexWeeklyMatrix(
                 weekDays = weekDays,
                 selectedDate = selectedDate,
                 today = today,
                 habits = activeHabits,
                 logsByDate = logsByDate,
-                onSelectDate = onSelectDate,
-                onOpenHabitDetail = onOpenHabitDetail
-            )
+                    onSelectDate = onSelectDate,
+                    onOpenHabitDetail = onOpenHabitDetail
+                )
+            }
         }
 
-        item(key = "vertex_matrix_label") {
+        if (activeHabits.isNotEmpty()) {
+            item(key = "vertex_matrix_label") {
             HomeBlockLabel(
                 text = selectedDate.format(
                     java.time.format.DateTimeFormatter.ofPattern(
@@ -136,6 +140,7 @@ internal fun VertexHomeRedesign(
                     )
                 }
             )
+            }
         }
 
         if (scheduledForSelected.isEmpty()) {
@@ -229,6 +234,7 @@ private fun VertexScoreBar(
     pct: Int?,
     deltaLabel: String,
     bars: List<Float>,
+    hasPlan: Boolean,
     onOpenScoreStats: () -> Unit
 ) {
     val tokens = LocalEditionDesignTokens.current
@@ -259,7 +265,7 @@ private fun VertexScoreBar(
                     style = tokens.display,
                     color = palette.inkPrimary
                 )
-                if (deltaLabel.isNotEmpty()) {
+                if (hasPlan && deltaLabel.isNotEmpty()) {
                     Text(
                         text = deltaLabel,
                         style = tokens.caption,
@@ -269,7 +275,7 @@ private fun VertexScoreBar(
                 }
             }
         }
-        Row(
+        if (hasPlan) Row(
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier.height(36.dp)

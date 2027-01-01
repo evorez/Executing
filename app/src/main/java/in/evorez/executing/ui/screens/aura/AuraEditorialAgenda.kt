@@ -124,28 +124,21 @@ internal fun AuraEditorialAgenda(
             }
         }
 
-        item(key = "aura_agenda_label") {
-            HomeBlockLabel(
-                text = stringResource(R.string.ui_home_today_agenda),
-                trailing = {
-                    Text(
-                        text = stringResource(R.string.ui_home_planned) + " " + scheduledToday.size,
-                        style = tokens.caption,
-                        color = palette.inkSecondary
-                    )
-                }
-            )
-        }
-
-        if (scheduledToday.isEmpty()) {
-            item(key = "aura_empty") {
-                Text(
-                    text = stringResource(R.string.ui_today_s_nothing_planned),
-                    style = tokens.body,
-                    color = palette.inkSecondary
+        // The summary line above already says "Nothing planned for today" when empty; repeating
+        // it under a "Planned 0" heading is the same fact twice.
+        if (scheduledToday.isNotEmpty()) {
+            item(key = "aura_agenda_label") {
+                HomeBlockLabel(
+                    text = stringResource(R.string.ui_home_today_agenda),
+                    trailing = {
+                        Text(
+                            text = stringResource(R.string.ui_home_planned) + " " + scheduledToday.size,
+                            style = tokens.caption,
+                            color = palette.inkSecondary
+                        )
+                    }
                 )
             }
-        } else {
             items(
                 count = scheduledToday.size,
                 key = { index -> "aura_agenda_${scheduledToday[index].id}" }
@@ -240,7 +233,7 @@ internal fun AuraEditorialAgenda(
                     text = stringResource(R.string.ui_home_tasks),
                     trailing = {
                         Text(
-                            text = stringResource(R.string.ui_home_inspect_day, todayTasks.size.toString()),
+                            text = todayTasks.size.toString(),
                             style = tokens.caption,
                             color = palette.accent
                         )

@@ -130,21 +130,32 @@ internal fun NeonTimeDialHome(
             )
         }
 
-        item(key = "neon_dial_alt_label") {
-            HomeBlockLabel(
-                text = stringResource(R.string.ui_home_time_dial),
-                trailing = {
-                    Text(
-                        text = stringResource(R.string.ui_home_planned) + " " + scheduledForDate.size,
-                        style = tokens.caption,
-                        color = palette.cyan
-                    )
-                }
-            )
+        if (filtered.isNotEmpty()) {
+            item(key = "neon_dial_alt_label") {
+                HomeBlockLabel(
+                    text = stringResource(R.string.ui_home_time_dial),
+                    trailing = {
+                        Text(
+                            text = stringResource(R.string.ui_home_planned) + " " + scheduledForDate.size,
+                            style = tokens.caption,
+                            color = palette.cyan
+                        )
+                    }
+                )
+            }
         }
 
-        if (filtered.isEmpty()) {
+        if (scheduledForDate.isEmpty()) {
+            // One empty statement, not three: the ring already reads 0% / 0 of 0.
             item(key = "neon_empty") {
+                Text(
+                    text = stringResource(R.string.ui_today_s_nothing_planned),
+                    style = tokens.body,
+                    color = palette.inkSecondary
+                )
+            }
+        } else if (filtered.isEmpty()) {
+            item(key = "neon_band_empty") {
                 Text(
                     text = stringResource(R.string.ui_today_s_nothing_planned),
                     style = tokens.body,
