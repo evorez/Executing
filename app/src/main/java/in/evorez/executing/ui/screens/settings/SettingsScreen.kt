@@ -48,10 +48,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.RoundedCornerShape
-import `in`.evorez.executing.domain.model.AppEdition
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -668,108 +664,18 @@ fun SettingsScreen(
     }
 }
 
-/**
- * Group heading, and the one place Settings can carry an edition's identity without rearranging a
- * single row. Four structural treatments, not four colours:
- *
- *  CLASSIC  a small accent dot, then quiet uppercase — a section break, not a title
- *  VERTEX   a solid accent bar with the label, then the rule continues to the edge (instrument panel)
- *  NEON     a tinted pill chip that glows in the accent
- *  AURA     wide-tracked light uppercase sitting on a hairline rule (editorial masthead)
- *
- * Every edition that is not one of those four falls through to the original treatment, untouched.
- */
 @Composable
 private fun SettingsGroupLabel(title: String) {
     val colors = ExecutingTheme.colors
-    val base = MaterialTheme.typography.labelSmall
-    when (ExecutingTheme.settings.appEdition) {
-        AppEdition.CLASSIC -> Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .size(4.dp)
-                    .background(colors.accent, RoundedCornerShape(999.dp))
-            )
-            Spacer(Modifier.width(7.dp))
-            Text(
-                text = title.uppercase(),
-                style = base.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 1.5.sp),
-                color = colors.textTertiary
-            )
-        }
-
-        AppEdition.VERTEX -> Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                Modifier
-                    .width(3.dp)
-                    .height(12.dp)
-                    .background(colors.accent)
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = title.uppercase(),
-                style = base.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp),
-                color = colors.textPrimary
-            )
-            Spacer(Modifier.width(10.dp))
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(1.dp)
-                    .background(colors.borderSubtle)
-            )
-        }
-
-        AppEdition.NEON -> Row(modifier = Modifier.padding(horizontal = 4.dp)) {
-            Box(
-                Modifier
-                    .background(colors.accent.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(
-                    text = title.uppercase(),
-                    style = base.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp),
-                    color = colors.accent
-                )
-            }
-        }
-
-        AppEdition.AURA -> Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp)
-        ) {
-            Text(
-                text = title.uppercase(),
-                style = base.copy(fontWeight = FontWeight.Light, letterSpacing = 2.4.sp),
-                color = colors.textSecondary
-            )
-            Spacer(Modifier.height(6.dp))
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(colors.borderSubtle)
-            )
-        }
-
-        else -> Text(
-            text = title,
-            style = base.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.9.sp),
-            color = colors.textTertiary,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
-    }
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelSmall.copy(
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.9.sp
+        ),
+        color = colors.textTertiary,
+        modifier = Modifier.padding(horizontal = 4.dp)
+    )
 }
 
 @Composable
@@ -801,39 +707,7 @@ private fun SettingsNavRow(
     onClick: () -> Unit
 ) {
     val colors = ExecutingTheme.colors
-    val edition = ExecutingTheme.settings.appEdition
     val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    // Icon treatment is where a settings row shows which theme it belongs to. Vertex frames the
-    // glyph in a square hairline cell, Neon floats it in an accent-tinted capsule, Aura drops the
-    // container entirely and lets the glyph sit light on the surface. Everything else keeps the
-    // original icon.
-    val iconFrame: Modifier? = when (edition) {
-        AppEdition.VERTEX -> Modifier
-            .size(30.dp)
-            .background(colors.surfaceMuted)
-            .border(1.dp, colors.accent.copy(alpha = 0.35f), RoundedCornerShape(0.dp))
-        AppEdition.NEON -> Modifier
-            .size(30.dp)
-            .background(colors.accent.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
-        else -> null
-    }
-    val glyphTint = when (edition) {
-        AppEdition.VERTEX, AppEdition.NEON, AppEdition.AURA -> colors.accent
-        else -> colors.textSecondary
-    }
-    val glyphSize = when (edition) {
-        AppEdition.AURA -> 18.dp
-        else -> 20.dp
-    }
-    val leadingGap = when (edition) {
-        AppEdition.VERTEX -> 12.dp
-        AppEdition.AURA -> 16.dp
-        else -> 14.dp
-    }
-    val rowVerticalPad = when (edition) {
-        AppEdition.AURA -> 12.dp
-        else -> 10.dp
-    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -844,28 +718,18 @@ private fun SettingsNavRow(
                 indication = androidx.compose.foundation.LocalIndication.current,
                 onClick = onClick
             )
-            .padding(vertical = rowVerticalPad),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (leadingContent != null) {
             leadingContent()
         } else {
-            val glyph = @Composable {
-                Icon(icon, contentDescription = null, tint = glyphTint, modifier = Modifier.size(glyphSize))
-            }
-            if (iconFrame != null) {
-                Box(modifier = iconFrame, contentAlignment = Alignment.Center) { glyph() }
-            } else {
-                glyph()
-            }
+            Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
         }
-        Spacer(modifier = Modifier.width(leadingGap))
+        Spacer(modifier = Modifier.width(14.dp))
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = FontWeight.Medium,
-                letterSpacing = if (edition == AppEdition.AURA) 0.3.sp else 0.sp
-            ),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
             color = colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -886,16 +750,7 @@ private fun SettingsNavRow(
             )
         }
         Spacer(modifier = Modifier.width(4.dp))
-        Icon(
-            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = if (edition == AppEdition.NEON || edition == AppEdition.VERTEX) {
-                colors.accent.copy(alpha = 0.8f)
-            } else {
-                colors.textSecondary
-            },
-            modifier = Modifier.size(18.dp)
-        )
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(18.dp))
     }
 }
 

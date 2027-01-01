@@ -601,12 +601,8 @@ fun ExecutingCard(
     val defaultPad = densityTokens.cardPadding
     val pad = customPadding ?: PaddingValues(defaultPad)
     val isMochiEdition = settings.appEdition == AppEdition.MOCHI
-    // Corner language is part of an edition's identity now: Base Appearance 14dp, Vertex 10dp,
-    // Neon 20dp, Aura 6dp. Lumina and Mochi resolve to EditionGeometries.Legacy — 18dp, the exact
-    // value the line this replaces hardcoded — and Mochi keeps its 20dp cards, so neither of them
-    // moves by a single dp. Structurally that is the point: the protected path is not a branch
-    // anybody has to remember to maintain, it is the value the geometry returns for them.
-    val cornerDp = if (isMochiEdition) ExecutingRadii.cardLarge else ExecutingTheme.geometry.cardRadius
+    // P3: every card stays inside the 16..20dp iOS band, including the Mochi edition.
+    val cornerDp = if (isMochiEdition) ExecutingRadii.cardLarge else ExecutingRadii.card
     val shape = RoundedCornerShape(cornerDp)
 
     val rawContainerColor = when {

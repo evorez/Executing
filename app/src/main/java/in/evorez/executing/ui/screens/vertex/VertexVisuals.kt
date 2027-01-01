@@ -37,7 +37,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DarkMode
@@ -49,16 +51,19 @@ import androidx.compose.material.icons.outlined.Nightlight
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.WaterDrop
 import androidx.compose.material.icons.outlined.WorkOutline
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -74,7 +79,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import `in`.evorez.executing.ui.navigation.EditionNavItem
-import `in`.evorez.executing.ui.navigation.EngineNavBar
+import `in`.evorez.executing.ui.navigation.EditionSlidingNavBar
 import `in`.evorez.executing.ui.navigation.ExecutingNavbarIcons
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -83,6 +88,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -846,7 +852,7 @@ fun VertexBottomNavBar(
             VertexTab.SETTINGS -> 4
         }
     }
-    EngineNavBar(
+    EditionSlidingNavBar(
         items = items,
         selectedIndex = selectedIndex,
         onSelectIndex = { idx ->
@@ -862,6 +868,18 @@ fun VertexBottomNavBar(
                 }
             }
         },
+        containerColor = palette.navBg,
+        containerBorderColor = palette.cardBorder,
+        lensFillBrush = SolidColor(palette.accent.copy(alpha = 0.16f)),
+        lensBorderBrush = SolidColor(palette.accent.copy(alpha = 0.50f)),
+        activeContentColor = palette.accent,
+        inactiveContentColor = palette.inkSecondary,
+        containerCornerRadius = 999.dp,
+        lensCornerRadius = 999.dp,
+        horizontalMargin = 18.dp,
+        verticalMargin = 10.dp,
+        navHeight = 64.dp,
+        shadowElevation = if (palette.isDark) 8.dp else 10.dp,
         iconSize = 22.dp,
         labelFontSize = 11.5.sp,
         hostedInExternalPill = hostedInExternalPill,

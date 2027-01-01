@@ -238,31 +238,41 @@ internal fun NeonStatusTab(
             )
         }
 
-        // Header
+        // Header + Period Switcher
         item(key = "neon_status_header") {
-            Text(stringResource(R.string.ui_status),
-                fontFamily = ExecutingFonts.ManropeFamily,
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 26.sp,
-                color = palette.inkPrimary
-            )
-        }
-
-        // Period switcher — three individual floating capsules with a controlled halo instead of a
-        // blind cycling chip, so the active range and every alternative stay visible at once.
-        item(key = "neon_status_period") {
-            NeonSegmentedControl(
-                items = NeonStatusPeriod.entries.map { it.label },
-                selectedIndex = NeonStatusPeriod.entries.indexOf(period),
-                onSelect = { idx ->
-                    NeonStatusPeriod.entries.getOrNull(idx)?.let { next ->
-                        if (next != period) {
-                            haptics.segmentSwitch()
-                            period = next
-                        }
-                    }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.ui_status),
+                        fontFamily = ExecutingFonts.ManropeFamily,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 26.sp,
+                        color = palette.inkPrimary
+                    )
                 }
-            )
+                Surface(
+                    shape = CyberChamferShape(cutDp = 7.dp),
+                    color = palette.cardSoft,
+                    border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.6f)),
+                    modifier = Modifier.clickable {
+                        haptics.segmentSwitch()
+                        val entries = NeonStatusPeriod.entries
+                        period = entries[(entries.indexOf(period) + 1) % entries.size]
+                    }
+                ) {
+                    Text(
+                        text = "${period.label} ▾",
+                        fontFamily = ExecutingFonts.IbmPlexMonoFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        color = palette.cyan,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                    )
+                }
+            }
         }
 
         // Top Split Bento: Completion Ring + Consistency / Execution Score

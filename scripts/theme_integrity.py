@@ -22,7 +22,6 @@ Dimensions measured (all read from source, none hand-written):
     motion   distinct ExecutingMotion.* tokens
     nav      navigation container the shell assigns to the edition
     screens  number of edition-owned screen files
-    geometry corner-radius band from EditionGeometries.forEdition
 """
 
 from __future__ import annotations
@@ -58,9 +57,8 @@ BUILDERS = {
     "MOCHI": "buildMochiExecutingColors",
     "AURA": "buildAuraExecutingColors",
 }
-GEOMETRY = UI / "theme/EditionGeometry.kt"
 MOTION_TOKENS = UI / "theme/ExecutingMotionTokens.kt"
-DIMENSIONS = ["colours", "alpha", "radii", "fonts", "motion", "nav", "screens", "geometry"]
+DIMENSIONS = ["colours", "alpha", "radii", "fonts", "motion", "nav", "screens"]
 
 COLOUR_RE = re.compile(r"0x([0-9A-Fa-f]{8})")
 ALPHA_RE = re.compile(r"\.copy\(\s*alpha\s*=\s*([0-9.]+)f?")
@@ -150,12 +148,6 @@ def protected_snapshot() -> dict:
             files[f"MISSING::{BUILDERS[edition]}"] = ""
         regions[f"AppearancePalette.kt::{BUILDERS[edition]}"] = _sha(body)
 
-    # The geometry both protected editions resolve to. If Legacy moves, they move.
-    legacy = extract_val_block(_read(GEOMETRY), "Legacy")
-    if not legacy:
-        files["MISSING::EditionGeometries.Legacy"] = ""
-    regions["EditionGeometry.kt::Legacy"] = _sha(legacy)
-
     # Every shared file that mentions a protected edition: fingerprint the exact lines.
     shared: dict[str, str] = {}
     for path in sorted(UI.rglob("*.kt")):
@@ -184,7 +176,6 @@ def _nav_variant() -> dict[str, str]:
 def identity() -> dict[str, dict]:
     palette = _read(PALETTE)
     motion_tokens = _read(MOTION_TOKENS)
-    geometry = _read(GEOMETRY)
     nav = _nav_variant()
     matrix: dict[str, dict] = {}
     for edition, builder in BUILDERS.items():
@@ -199,7 +190,6 @@ def identity() -> dict[str, dict]:
             "motion": extract_branch(motion_tokens, f"AppEdition.{edition}") or "",
             "nav": nav.get(edition, "unknown"),
             "screens": len(owned),
-            "geometry": extract_branch(geometry, f"AppEdition.{edition}"),
         }
     return matrix
 
