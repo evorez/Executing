@@ -38,7 +38,7 @@ and it does **not** prove GPU blur, animation smoothness or device behaviour.
 | 20 | Remaining eligible screens/components | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
 | 00 | Render harness + current-UI baseline | ✅ `b956e4a` | ✅ CI | ✅ 20 PNGs | ✅ run `53025446920` | ◐ 2 defects found | ⬜ | ⬜ |
 | 01 | Design tokens (per-edition geometry/type + state tints) | ✅ `0dedf598` | ✅ CI | ⬜ | ⬜ | ⬜ | ⬜ | ⬜ |
-| 02 | Four rebuilt homepages (CLASSIC / VERTEX / NEON / AURA) | ✅ `6f3cba88` | ✅ CI | ⬜ | ✅ run `53098554836` | ✅ two review rounds | ⬜ | ⬜ |
+| 02 | Four rebuilt homepages (CLASSIC / VERTEX / NEON / AURA) | ✅ `d80c75cc` | ✅ CI | ⬜ | ✅ run `53099245486` | ✅ two review rounds | ⬜ | ⬜ |
 
 ## Colour and corner-radius work is explicitly not a phase
 
@@ -217,8 +217,8 @@ existing `UniversalWidgetGallerySheet`), so removing the inline widget board los
 
 **Verification (separate columns, not a substitute for one another):**
 
-- **Compilation / render:** CI run `53098554836` — `Render Compose screens to PNG (host-side)`
-  succeeded, 16 PNGs published to `executing-previews/latest`.
+- **Compilation / render:** CI runs `53098554836` and `53099245486` — `Render Compose screens to PNG
+  (host-side)` succeeded, 16 PNGs published to `executing-previews/latest` (commit `d80c75cc`).
 - **Visual inspection:** two rounds. The first render was inspected and its defects fixed; the
   second was inspected and re-fixed. Defects found and corrected:
   1. CLASSIC — "Customize home" floated above the date; the ring block and the empty line both
