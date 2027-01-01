@@ -127,6 +127,13 @@ internal fun ClassicHomeBody(
         // A 0% ring over an empty day is a dashboard reporting nothing; the empty line below
         // already says it once, in words.
         if (totalCount > 0) {
+            // The edition-agnostic quick-access strip (Quick Capture, Brain Dump Inbox,
+            // Timetable Import, evening review). It reads LocalPhase4Actions and renders nothing
+            // when that is absent, so it costs the calm CLASSIC list nothing.
+            item(key = "smart_productivity_strip") {
+                `in`.evorez.executing.ui.components.inbox.SmartProductivityActionStrip()
+            }
+
             item(key = "classic_ring") {
                 ClassicRingBlock(
                     fraction = fraction,

@@ -30,10 +30,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -92,7 +94,21 @@ data class FloatingNavSurface(
     /** Whether the selected label is uppercased in this edition's voice. */
     val uppercaseSelectedLabel: Boolean = false,
     /** Letter spacing added to the label, in sp. */
-    val labelTracking: Float = 0f
+    val labelTracking: Float = 0f,
+    /**
+     * Whether the travelling lens lifts clear of the bar the way BitChord's glass navbar does
+     * ([GlassSelectionPill]): it grows past the bar's height at the peak of a move, carries a
+     * contact shadow and a bright rim only while it is off the bar, and lands flat again.
+     */
+    val lensLifts: Boolean = false,
+    /** Height the lens grows past the bar at full lift, in dp (BitChord's PILL_GROW_HEIGHT). */
+    val lensLiftDp: Dp = 9.dp,
+    /** Contact shadow cast on the bar while the lens is lifted. */
+    val lensLiftShadow: Color = Color.Black.copy(alpha = 0.30f),
+    /** Bright rim the lifted lens carries (BitChord's inner highlight). */
+    val lensLiftRim: Color = Color.White.copy(alpha = 0.55f),
+    /** Ink opacity an unselected tab rests at (BitChord's glassContentColor is 0.65). */
+    val inactiveInkAlpha: Float = 1f
 )
 
 private const val BarHorizontalPaddingDp = 6f
@@ -217,7 +233,7 @@ fun FloatingGlassNavBar(
     }
     val growthProvider: () -> Float = { lensGrowth.value }
     val presenceProvider: () -> Float = {
-        if (flatLens || reduceMotion) 1f else lensPresence.value
+        if (flatLens || reduceMotion || surface.lensLifts) 1f else lensPresence.value
     }
     val stretchProvider: () -> Float = {
         if (flatLens || reduceMotion) 0f
@@ -268,6 +284,10 @@ fun FloatingGlassNavBar(
         Stroke(width = with(density) { 1.dp.toPx() }, cap = StrokeCap.Round)
     }
     val skewMatrix = remember { Matrix() }
+    val contactBandPx = with(density) { 6.dp.toPx() }
+    val liftRimStroke = remember(density) {
+        Stroke(width = with(density) { 0.5.dp.toPx() }, cap = StrokeCap.Round)
+    }
 
     Box(
         modifier = modifier
@@ -434,20 +454,33 @@ fun FloatingGlassNavBar(
 
                 // The lit pill swells past its tab as it travels: wider and taller by GROW_W/H,
                 // and wider/flatter again in proportion to its speed along the spring.
-                val growW = NavLensPhysics.GrowWidthDp.dp.toPx() * growth
-                val growH = NavLensPhysics.GrowHeightDp.dp.toPx() * growth
+                val lifts = surface.lensLifts && !flatLens && !reduceMotion
+                val liftPx = surface.lensLiftDp.toPx()
+                val growW = if (lifts) liftPx * 0.6f * growth else NavLensPhysics.GrowWidthDp.dp.toPx() * growth
+                val growH = if (lifts) liftPx * growth else NavLensPhysics.GrowHeightDp.dp.toPx() * growth
                 val restW = tabWidthPx - touchPadPx * 2f
                 val restH = totalH - touchPadPx * 2f
                 val stretchW = NavLensPhysics.reachFactor((pos - clampedSelected) * tabWidthPx, tabWidthPx)
                 val speed = (stretch + (growth * 0.35f * stretchW)).coerceIn(0f, 1f)
-                val lensW = ((restW + growW) * (1f + NavLensPhysics.Stretch * speed))
+                // BitChord's pill stretches 16% along its travel and squashes half of that in
+                // height; the shared lens keeps its own 26% / one-third pair.
+                val liftStretch = if (lifts) 0.16f else NavLensPhysics.Stretch
+                val liftSquash = if (lifts) liftStretch * 0.5f else NavLensPhysics.Stretch / 3f
+                val lensW = ((restW + growW) * (1f + liftStretch * speed))
                     .coerceAtMost(totalW)
-                val lensH = ((restH + growH) * (1f - NavLensPhysics.Stretch / 3f * speed))
+                val lensH = ((restH + growH) * (1f - liftSquash * speed))
                     .coerceAtLeast(24f)
                 val centreX = innerPadPx + tabWidthPx * (pos + 0.5f)
                 val centreY = totalH * 0.5f
                 val left = (centreX - lensW * 0.5f).coerceIn(innerPadPx, (totalW - innerPadPx - lensW).coerceAtLeast(innerPadPx))
-                val top = (centreY - lensH * 0.5f).coerceAtLeast(0f)
+                // The pill is drawn inside the glass view, which clips to the capsule, so the
+                // lift can never extend past the bar's own height: it rises to fill it and leaves
+                // the contact seam under its bottom edge.
+                val top = if (lifts) {
+                    (centreY - lensH * 0.5f).coerceIn(0f, (totalH - lensH).coerceAtLeast(0f))
+                } else {
+                    (centreY - lensH * 0.5f).coerceAtLeast(0f)
+                }
                 val radius = lensH * 0.5f
                 val corner = CornerRadius(radius, radius)
                 val lensTopLeft = Offset(left, top)
@@ -505,6 +538,51 @@ fun FloatingGlassNavBar(
                 } else {
                     lens()
                 }
+
+                // BitChord's lifted pill carries a contact shadow and a bright rim; both are shed
+                // as it lands (they ride the same growth value the lift springs drive).
+                if (lifts && growth > 0.01f) {
+                    val g = growth.coerceIn(0f, 1f)
+                    val band = contactBandPx * g
+                    if (band > 0.5f) {
+                        val clip = Path().apply {
+                            addRoundRect(
+                                RoundRect(
+                                    left = left,
+                                    top = top,
+                                    right = left + lensW,
+                                    bottom = top + lensH,
+                                    radiusX = radius,
+                                    radiusY = radius
+                                )
+                            )
+                        }
+                        val save = drawContext.canvas.save()
+                        drawContext.canvas.clipPath(clip)
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    surface.lensLiftShadow.copy(alpha = 0f),
+                                    surface.lensLiftShadow
+                                ),
+                                startY = top + lensH - band,
+                                endY = top + lensH
+                            ),
+                            topLeft = Offset(left, top + lensH - band),
+                            size = Size(lensW, band),
+                            alpha = g
+                        )
+                        drawContext.canvas.restoreToCount(save)
+                    }
+                    drawRoundRect(
+                        color = surface.lensLiftRim,
+                        topLeft = lensTopLeft,
+                        size = lensSize,
+                        cornerRadius = corner,
+                        style = liftRimStroke,
+                        alpha = g
+                    )
+                }
             }
     ) {
         Row(
@@ -548,7 +626,7 @@ fun FloatingGlassNavBar(
                         Icon(
                             imageVector = item.unselectedIcon,
                             contentDescription = null,
-                            tint = surface.inactiveInk,
+                            tint = surface.inactiveInk.copy(alpha = surface.inactiveInkAlpha),
                             modifier = Modifier.size(iconSize)
                         )
                         if (showNavLabels) {
@@ -560,7 +638,7 @@ fun FloatingGlassNavBar(
                                     letterSpacing = surface.labelTracking.sp
                                 ),
                                 fontWeight = FontWeight.Medium,
-                                color = surface.inactiveInk,
+                                color = surface.inactiveInk.copy(alpha = surface.inactiveInkAlpha),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

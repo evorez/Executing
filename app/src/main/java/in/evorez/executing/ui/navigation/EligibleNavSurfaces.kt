@@ -2,6 +2,7 @@ package `in`.evorez.executing.ui.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import `in`.evorez.executing.domain.model.AppEdition
 import `in`.evorez.executing.ui.theme.ExecutingTheme
@@ -97,6 +98,33 @@ fun editionNavSurface(edition: AppEdition): FloatingNavSurface {
             selectedWeight = 1.0f,
             uppercaseSelectedLabel = true,
             labelTracking = 1.6f
+        )
+
+        // CLASSIC carries BitChord's own liquid glass navbar: a neutral tint (50% light /
+        // 40% dark, no edition accent), a lens that lifts and lands, 65% resting ink and a
+        // 62dp capsule. The tint is the same white/black pair BitChord's glass uses, mixed over
+        // the edition's elevated surface so it stays legible on every background.
+        AppEdition.CLASSIC -> FloatingNavSurface(
+            glassTint = if (isDark) Color(0x66121212) else Color(0x80FAFAFA),
+            // Flat fill at rest, exactly BitChord's glassIndicatorColor (white .50 light / .14
+            // dark); no rim and no glow until the pill lifts.
+            lensFill = if (isDark) Color(0x24FFFFFF) else Color(0x80FFFFFF),
+            lensHighlight = if (isDark) Color(0x24FFFFFF) else Color(0x80FFFFFF),
+            lensRim = Color.Transparent,
+            lensGlow = Color.Transparent,
+            activeInk = if (isDark) Color.White else Color.Black,
+            inactiveInk = if (isDark) Color.White else Color.Black,
+            flatFill = if (isDark) Color(0x24FFFFFF) else Color(0x80FFFFFF),
+            flatRing = if (isDark) Color(0x40FFFFFF) else Color(0x33FFFFFF),
+            barHeight = 62.dp,
+            selectedWeight = 1.0f,
+            uppercaseSelectedLabel = false,
+            labelTracking = 0.5f,
+            lensLifts = true,
+            lensLiftDp = 9.dp,
+            lensLiftShadow = Color.Black.copy(alpha = if (isDark) 0.45f else 0.30f),
+            lensLiftRim = Color.White.copy(alpha = if (isDark) 0.40f else 0.55f),
+            inactiveInkAlpha = 0.65f
         )
 
         // Base Appearance and any non-redesign edition: the neutral, flat-leaning surface.
