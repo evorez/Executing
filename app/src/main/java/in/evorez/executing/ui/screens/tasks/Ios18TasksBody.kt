@@ -43,12 +43,12 @@ import `in`.evorez.executing.data.db.HabitEntity
 import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ios.Ios18BodyText
 import `in`.evorez.executing.ui.components.ios.Ios18Eyebrow
-import `in`.evorez.executing.ui.components.ios.Ios18Glass
 import `in`.evorez.executing.ui.components.ios.Ios18IconPill
 import `in`.evorez.executing.ui.components.ios.Ios18MetaText
 import `in`.evorez.executing.ui.components.ios.Ios18PillChip
 import `in`.evorez.executing.ui.components.ios.Ios18Segmented
 import `in`.evorez.executing.ui.theme.Ios18Palette
+import `in`.evorez.executing.ui.theme.Ios18Glass
 import `in`.evorez.executing.ui.theme.Ios18Type
 
 /**

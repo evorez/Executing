@@ -52,12 +52,12 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ios.Ios18DeltaPill
 import `in`.evorez.executing.ui.components.ios.Ios18Eyebrow
 import `in`.evorez.executing.ui.components.ios.Ios18FrostedCard
-import `in`.evorez.executing.ui.components.ios.Ios18Glass
 import `in`.evorez.executing.ui.components.ios.Ios18MetaText
 import `in`.evorez.executing.ui.components.ios.Ios18ScoreRing
 import `in`.evorez.executing.ui.components.ios.Ios18Segmented
 import `in`.evorez.executing.ui.components.ios.Ios18StatCard
 import `in`.evorez.executing.ui.theme.Ios18Palette
+import `in`.evorez.executing.ui.theme.Ios18Glass
 import `in`.evorez.executing.ui.theme.Ios18Type
 
 /**

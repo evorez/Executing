@@ -43,7 +43,7 @@ import `in`.evorez.executing.platform.haptics.LocalExecutingHaptics
 import `in`.evorez.executing.ui.components.ios.Ios18ActionPill
 import `in`.evorez.executing.ui.components.ios.Ios18Eyebrow
 import `in`.evorez.executing.ui.components.ios.Ios18FocusRing
-import `in`.evorez.executing.ui.components.ios.Ios18Glass
+import `in`.evorez.executing.ui.theme.Ios18Glass
 import `in`.evorez.executing.ui.components.ios.Ios18MetaText
 import `in`.evorez.executing.ui.components.ios.Ios18PillChip
 import `in`.evorez.executing.ui.components.ios.Ios18ProgressBar

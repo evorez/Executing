@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -617,7 +619,7 @@ fun Ios18HabitRow(
         ) {
             if (checked) {
                 Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Outlined.Check,
+                    imageVector = Icons.Outlined.Check,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(16.dp)
