@@ -338,7 +338,6 @@ fun HomeScreen(
     val indigoTint = if (colors.isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
 
     val phase4Actions = LocalPhase4Actions.current
-    val nowMinutes = remember(today) { java.time.LocalTime.now().let { it.hour * 60 + it.minute } }
     val smartNextRecommendation = remember(
         settings.showSmartNextAction,
         settings.showDayClosingPrompt,
@@ -955,6 +954,7 @@ fun HomeScreen(
                                     val iso = d.toString()
                                     val isFuture = d.isAfter(today)
                                     val isSelected = iso == selectedDateIso
+                                    val isToday = d == today
                                     val daySummary = remember(allHabits, allLogs, d, today, isFuture) {
                                         if (isFuture) null
                                         else {
