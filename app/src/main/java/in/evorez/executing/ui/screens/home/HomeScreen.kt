@@ -215,7 +215,8 @@ fun HomeScreen(
     onCompleteCommitment: (CommitmentChallengeEntity) -> Unit = {},
     onDismissCommitment: (CommitmentChallengeEntity) -> Unit = {},
     lastVariableRewardOutcome: VariableRewardOutcome? = null,
-    onDismissVariableReward: () -> Unit = {}
+    onDismissVariableReward: () -> Unit = {},
+    focusSessions: List<`in`.evorez.executing.data.db.FocusSessionEntity> = emptyList()
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -633,9 +634,14 @@ fun HomeScreen(
             ((tracker.dailyTarget ?: (8.0 * cupDelta)) / cupDelta).toInt().coerceAtLeast(1)
         }
         val ios18FocusMinutes = remember(focusSessions, today) {
-            focusSessions
-                .filter { it.dateIso == today.toString() && it.phase.name == "WORK" }
-                .sumOf { it.elapsedSeconds } / 60
+            val todayIsoFocus = today.toString()
+            var total = 0
+            for (session in focusSessions) {
+                if (session.dateIso == todayIsoFocus && session.phase == `in`.evorez.executing.domain.model.FocusSessionPhase.WORK) {
+                    total += session.elapsedSeconds
+                }
+            }
+            total / 60
         }
         val ios18NextUpTitle = when {
             smartNextRecommendation != null -> smartNextRecommendation.title

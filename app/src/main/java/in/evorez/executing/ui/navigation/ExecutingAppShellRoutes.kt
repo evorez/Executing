@@ -502,7 +502,8 @@ private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNav
                     onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
                     onDismissCommitment = { viewModel.dismissCommitmentChallenge(it) },
                     lastVariableRewardOutcome = s.lastVariableRewardOutcomeState.value,
-                    onDismissVariableReward = { viewModel.dismissVariableRewardOutcome() }
+                    onDismissVariableReward = { viewModel.dismissVariableRewardOutcome() },
+                    focusSessions = s.focusSessionsState.value
                 )
             }
         }
