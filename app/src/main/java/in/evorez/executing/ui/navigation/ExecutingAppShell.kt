@@ -1455,65 +1455,22 @@ fun ExecutingAppShell(
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
                 setParentCompositionContext(parentComposition)
                 setContent {
-                    // Base Appearance: its own container. No lens travelling under the icons, no
-                    // shared pill engine — a flat item row with a hairline underline that grows
-                    // under the active tab. The pill it sits in is the shell's glass surface; what
-                    // changed is the structure inside it, which is what survives a greyscale
-                    // screenshot. Vertex, Neon and Aura render their own containers from their own
-                    // files. The two protected editions do not pass through this branch at all.
-                    val navSettings = settingsState.value
-                    val navTabs = PrimaryTab.entries
-                    val navShowFocus = navSettings.focusShowInNavbar
-                    val navFocusSelected = isFocusRouteState.value
-                    val navItems = if (!navShowFocus) {
-                        navTabs.map { tab ->
-                            EditionNavItem(tab.label, tab.unselectedIcon, tab.unselectedIcon)
-                        }
-                    } else {
-                        listOf(
-                            EditionNavItem(PrimaryTab.HOME.label, PrimaryTab.HOME.unselectedIcon, PrimaryTab.HOME.unselectedIcon),
-                            EditionNavItem(PrimaryTab.TASKS.label, PrimaryTab.TASKS.unselectedIcon, PrimaryTab.TASKS.unselectedIcon),
-                            EditionNavItem("Focus", ExecutingNavbarIcons.Focus, ExecutingNavbarIcons.Focus),
-                            EditionNavItem(PrimaryTab.STATS.label, PrimaryTab.STATS.unselectedIcon, PrimaryTab.STATS.unselectedIcon)
-                        )
-                    }
-                    val navIndex = if (!navShowFocus) {
-                        navTabs.indexOf(selectedTabState.value).coerceAtLeast(0)
-                    } else if (navFocusSelected) {
-                        2
-                    } else {
-                        when (selectedTabState.value) {
-                            PrimaryTab.HOME -> 0
-                            PrimaryTab.TASKS -> 1
-                            PrimaryTab.STATS -> 3
-                        }
-                    }
-                    EngineNavBar(
-                        items = navItems,
-                        selectedIndex = navIndex,
-                        onSelectIndex = { idx ->
-                            if (!navShowFocus) {
-                                navTabs.getOrNull(idx)?.let { navigateToPrimaryTab(it) }
-                            } else {
-                                when (idx) {
-                                    0 -> navigateToPrimaryTab(PrimaryTab.HOME)
-                                    1 -> navigateToPrimaryTab(PrimaryTab.TASKS)
-                                    2 -> {
-                                        isNavVisible = true
-                                        scrollAccum.floatValue = 0f
-                                        navController.navigate(Routes.FOCUS) {
-                                            popUpTo(PrimaryTab.HOME.route) { saveState = true }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                    else -> navigateToPrimaryTab(PrimaryTab.STATS)
-                                }
+                    ExecutingBottomNavBar(
+                        selectedTab = selectedTabState.value,
+                        onSelectTab = { navigateToPrimaryTab(it) },
+                        useExternalGlassSurface = true,
+                        onInteractionChanged = { interacting -> isNavInteracting = interacting },
+                        showFocusTab = settingsState.value.focusShowInNavbar,
+                        isFocusSelected = isFocusRouteState.value,
+                        onSelectFocus = {
+                            isNavVisible = true
+                            scrollAccum.floatValue = 0f
+                            navController.navigate(Routes.FOCUS) {
+                                popUpTo(PrimaryTab.HOME.route) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                        },
-                        hostedInExternalPill = true,
-                        showLabels = navSettings.showNavLabels,
-                        onInteractionChanged = { interacting -> isNavInteracting = interacting }
+                        }
                     )
                 }
             }

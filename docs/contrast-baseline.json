@@ -2,6 +2,153 @@
   "checks": 191,
   "detail": [
     {
+      "edition": "CLASSIC",
+      "pair": "textTertiary/surface",
+      "ratio": 4.1,
+      "threshold": 4.5,
+      "variant": "dark"
+    },
+    {
+      "edition": "CLASSIC",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 3.36,
+      "threshold": 4.5,
+      "variant": "dark"
+    },
+    {
+      "edition": "CLASSIC",
+      "pair": "textTertiary/background",
+      "ratio": 3.08,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "CLASSIC",
+      "pair": "textTertiary/surface",
+      "ratio": 3.44,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "CLASSIC",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 3.44,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "CLASSIC",
+      "pair": "success/surface",
+      "ratio": 4.4,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "VERTEX",
+      "pair": "surface/background",
+      "ratio": 1.09,
+      "threshold": 1.1,
+      "variant": "dark"
+    },
+    {
+      "edition": "VERTEX",
+      "pair": "textTertiary/background",
+      "ratio": 3.76,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "VERTEX",
+      "pair": "textTertiary/surface",
+      "ratio": 4.07,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "VERTEX",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 4.07,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "VERTEX",
+      "pair": "success/surface",
+      "ratio": 3.3,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "VERTEX",
+      "pair": "warning/surface",
+      "ratio": 3.19,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "VERTEX",
+      "pair": "surface/background",
+      "ratio": 1.08,
+      "threshold": 1.1,
+      "variant": "light"
+    },
+    {
+      "edition": "NEON",
+      "pair": "textTertiary/surface",
+      "ratio": 4.27,
+      "threshold": 4.5,
+      "variant": "dark"
+    },
+    {
+      "edition": "NEON",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 3.98,
+      "threshold": 4.5,
+      "variant": "dark"
+    },
+    {
+      "edition": "NEON",
+      "pair": "textTertiary/background",
+      "ratio": 3.53,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "NEON",
+      "pair": "textTertiary/surface",
+      "ratio": 3.86,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "NEON",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 3.86,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "NEON",
+      "pair": "success/surface",
+      "ratio": 3.38,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "NEON",
+      "pair": "warning/surface",
+      "ratio": 3.19,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "NEON",
+      "pair": "surface/background",
+      "ratio": 1.09,
+      "threshold": 1.1,
+      "variant": "light"
+    },
+    {
       "edition": "LUMINA",
       "pair": "textTertiary/background",
       "ratio": 3.06,
@@ -98,8 +245,64 @@
       "ratio": 1.08,
       "threshold": 1.1,
       "variant": "light"
+    },
+    {
+      "edition": "AURA",
+      "pair": "surface/background",
+      "ratio": 1.09,
+      "threshold": 1.1,
+      "variant": "dark"
+    },
+    {
+      "edition": "AURA",
+      "pair": "textTertiary/background",
+      "ratio": 2.7,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "AURA",
+      "pair": "textTertiary/surface",
+      "ratio": 2.9,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "AURA",
+      "pair": "textTertiary/surfaceElevated",
+      "ratio": 2.77,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "AURA",
+      "pair": "success/surface",
+      "ratio": 2.54,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "AURA",
+      "pair": "warning/surface",
+      "ratio": 2.8,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "AURA",
+      "pair": "danger/surface",
+      "ratio": 3.76,
+      "threshold": 4.5,
+      "variant": "light"
+    },
+    {
+      "edition": "AURA",
+      "pair": "surface/background",
+      "ratio": 1.07,
+      "threshold": 1.1,
+      "variant": "light"
     }
   ],
-  "eligible_failures": 0,
-  "failures": 14
+  "eligible_failures": 29,
+  "failures": 43
 }

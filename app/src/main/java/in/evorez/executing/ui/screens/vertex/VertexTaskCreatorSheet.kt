@@ -693,21 +693,44 @@ fun VertexTaskCreatorSheet(
                     style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = palette.inkPrimary
                 )
-                VertexSegmentedControl(
-                    items = VertexGoalKind.entries.map { it.label },
-                    selectedIndex = VertexGoalKind.entries.indexOf(goalKind),
-                    onSelect = { idx ->
-                        VertexGoalKind.entries.getOrNull(idx)?.let { kind ->
-                            if (kind != goalKind) {
-                                haptics.buttonPress()
-                                goalKind = kind
-                                goalModified = true
-                                if (kind == VertexGoalKind.DURATION && targetValue < 5) targetValue = 20
-                                if (kind == VertexGoalKind.COUNT && targetValue > 20) targetValue = 1
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    VertexGoalKind.entries.forEach { kind ->
+                        val selected = goalKind == kind
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    haptics.buttonPress()
+                                    goalKind = kind
+                                    goalModified = true
+                                    if (kind == VertexGoalKind.DURATION && targetValue < 5) targetValue = 20
+                                    if (kind == VertexGoalKind.COUNT && targetValue > 20) targetValue = 1
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) palette.accentSoft else palette.cardSoft,
+                            border = BorderStroke(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) palette.accent else palette.cardBorder
+                            )
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(vertical = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = kind.label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    color = if (selected) palette.accent else palette.inkSecondary
+                                )
                             }
                         }
                     }
-                )
+                }
 
                 if (goalKind != VertexGoalKind.NONE) {
                     Surface(

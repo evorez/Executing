@@ -262,8 +262,7 @@ private fun NeonProductionHome(
         onOpenAdd = {},
         onOpenFocus = {},
         onOpenPlan = {},
-        onOpenProfile = {},
-        onOpenStatus = {}
+        onOpenProfile = {}
     )
 }
 

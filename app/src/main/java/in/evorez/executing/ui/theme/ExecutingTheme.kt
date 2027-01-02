@@ -3,7 +3,9 @@ package `in`.evorez.executing.ui.theme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -69,12 +71,6 @@ object ExecutingTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalExecutingDensity.current
-
-    /** Corner language for the resolved edition. Lumina and Mochi resolve to the legacy band. */
-    val geometry: EditionGeometry
-        @Composable
-        @ReadOnlyComposable
-        get() = LocalEditionGeometry.current
 }
 
 /**
@@ -234,11 +230,13 @@ fun ExecutingTheme(
 
     // P16 iOS base appearance: Material's 28dp sheet/dialog steps are the loudest "Android" tell
     // left in the chrome, so the theme hands out the UIKit band instead.
-    // Now edition-aware: the radius band is part of an edition's identity instead of a constant
-    // every edition shared. Lumina and Mochi resolve to EditionGeometries.Legacy — the values this
-    // block used to hardcode — so their sheets and dialogs are bit-for-bit what they rendered before.
-    val geometry = EditionGeometries.forEdition(resolved.edition)
-    val shapes = geometry.toShapes()
+    val shapes = Shapes(
+        extraSmall = RoundedCornerShape(ExecutingRadii.sm),
+        small = RoundedCornerShape(ExecutingRadii.sm),
+        medium = RoundedCornerShape(ExecutingRadii.card),
+        large = ExecutingIOS.sheetShape(),
+        extraLarge = ExecutingIOS.dialogShape()
+    )
 
     val densityTokens = androidx.compose.runtime.remember(settings.cardDensity) {
         ExecutingDensityTokens.forDensity(settings.cardDensity)
@@ -247,14 +245,6 @@ fun ExecutingTheme(
     // P16: one ripple-free interaction language for the whole app. Components that pass
     // LocalIndication.current explicitly inherit it too; only hand-rolled ripple() calls opt out.
     val iosIndication = androidx.compose.runtime.remember { ExecutingIOS.indication() }
-    // Phase 01 design language: geometry, type and state tints for the rebuilt homes. Resolved
-    // from the edition alone so a screen never picks its own spacing or corner.
-    val editionDesign = androidx.compose.runtime.remember(resolved.edition) {
-        EditionDesignTokensProvider.forEdition(resolved.edition)
-    }
-    val editionStateTints = androidx.compose.runtime.remember(resolved.edition, resolved.isDark) {
-        EditionStateTintProvider.forEdition(resolved.edition, resolved.isDark)
-    }
 
     CompositionLocalProvider(
         androidx.compose.ui.platform.LocalDensity provides scaledDensity,
@@ -265,10 +255,7 @@ fun ExecutingTheme(
         LocalMotionPolicy provides motionPolicy,
         LocalReduceMotion provides effectiveReduceMotion,
         LocalExecutingHaptics provides hapticsController,
-        LocalExecutingDensity provides densityTokens,
-        LocalEditionGeometry provides geometry,
-        LocalEditionDesignTokens provides editionDesign,
-        LocalEditionStateTints provides editionStateTints
+        LocalExecutingDensity provides densityTokens
     ) {
         MaterialTheme(
             colorScheme = materialScheme,
