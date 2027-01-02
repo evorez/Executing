@@ -228,7 +228,8 @@ private class TasksScreenProps(
     val allTasks: List<TaskEntity>,
     val onToggleTask: (TaskEntity) -> Unit,
     val settings: AppSettings,
-    val onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)?
+    val onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)?,
+    val onOpenSettings: () -> Unit = {}
 )
 
 @Composable
@@ -267,7 +268,8 @@ fun TasksScreen(
     allTasks: List<TaskEntity> = emptyList(),
     onToggleTask: (TaskEntity) -> Unit = {},
     settings: AppSettings = AppSettings(),
-    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null
+    onUpdateSettings: (((AppSettings) -> AppSettings) -> Unit)? = null,
+    onOpenSettings: () -> Unit = {}
 ) {
     TasksScreenImpl(
         TasksScreenProps(
@@ -305,7 +307,8 @@ fun TasksScreen(
             allTasks = allTasks,
             onToggleTask = onToggleTask,
             settings = settings,
-            onUpdateSettings = onUpdateSettings
+            onUpdateSettings = onUpdateSettings,
+            onOpenSettings = onOpenSettings
         )
     )
 }
@@ -348,6 +351,7 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
     val onToggleTask = props.onToggleTask
     val settings = props.settings
     val onUpdateSettings = props.onUpdateSettings
+    val onOpenSettings = props.onOpenSettings
 
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -620,7 +624,73 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
         showTaskSheet = true
     }
 
-    Column(
+    // iOS 18 base appearance (CLASSIC only). The legacy column below stays in the tree as a fallback.
+    val ios18Base = settings.appEdition == `in`.evorez.executing.domain.model.AppEdition.CLASSIC
+    val ios18Palette = `in`.evorez.executing.ui.theme.Ios18Light
+    val ios18MonthRange = remember(selectedDate) {
+        val start = selectedDate.withDayOfMonth(1)
+        val end = selectedDate.withDayOfMonth(selectedDate.lengthOfMonth())
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM yyyy", java.util.Locale.ENGLISH)
+        "${start.format(fmt)} – ${end.format(fmt)}"
+    }
+    val ios18TodayLogs = remember(allLogs, selectedIso) {
+        allLogs.filter { it.dateIso == selectedIso }.associateBy { it.habitId }
+    }
+    val ios18Scheduled = remember(sourceList, ios18TodayLogs, selectedDate) {
+        HabitScheduleEngine.habitsForDate(sourceList, ios18TodayLogs, selectedDate)
+            .sortedWith(compareByDescending<HabitEntity> { it.isTopThree }.thenBy { it.sortOrder }.thenBy { it.id })
+    }
+    val ios18CheckedIds = remember(ios18TodayLogs, ios18Scheduled) {
+        ios18TodayLogs.values
+            .filter { it.completed }
+            .map { it.habitId }
+            .toSet()
+    }
+    val ios18Streaks = remember(habitStatsById) { habitStatsById.mapValues { (_, v) -> v.currentStreak } }
+    val ios18Habits = if (searchQuery.isBlank() && selectedCategory == "All") {
+        if (showArchived) props.archivedHabits else ios18Scheduled
+    } else {
+        filteredCanonical
+    }
+
+    if (ios18Base) Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(ios18Palette.canvas)
+            .executingTopSafePadding()
+    ) {
+        Ios18TasksBody(
+            palette = ios18Palette,
+            monthRangeLabel = ios18MonthRange,
+            habits = ios18Habits,
+            checkedIds = ios18CheckedIds,
+            streakById = ios18Streaks,
+            categories = categories,
+            selectedCategory = selectedCategory,
+            showTimeline = showTimelineView,
+            searchQuery = searchQuery,
+            searchExpanded = searchExpanded,
+            onSearchQueryChange = { searchQuery = it },
+            onToggleSearch = { searchExpanded = !searchExpanded },
+            onOpenSettings = onOpenSettings,
+            onAddHabit = { openNewTaskSheet(ScheduleType.DAILY, null) },
+            onSelectCategory = { selectedCategory = it },
+            onSelectAllTasks = { showTimelineView = false },
+            onSelectTimeline = { showTimelineView = true },
+            onToggleHabit = { habit ->
+                if (canCompleteSelectedDate) onToggleHabitOnDate(habit, selectedIso)
+            },
+            onOpenHabit = { id -> onOpenHabitDetail(id) },
+            onOpenRoutines = onOpenRoutines,
+            onOpenJournal = onOpenJournal,
+            onOpenTemplates = { showTemplatesSheet = true },
+            onOpenCategories = { /* category chips are inline; kept for parity with the reference */ },
+            onOpenArchive = { onOpenCalendar() },
+            bottomClearance = bottomClearance
+        )
+    }
+
+    if (!ios18Base) Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)

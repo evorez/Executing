@@ -555,7 +555,8 @@ private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNav
                 allTasks = s.allTasksState.value,
                 onToggleTask = { viewModel.toggleTask(it) },
                 settings = liveSettings,
-                onUpdateSettings = { viewModel.updateSettings(it) }
+                onUpdateSettings = { viewModel.updateSettings(it) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) }
             )
         }
     }
@@ -680,7 +681,8 @@ private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNav
                     allTasks = s.allTasksState.value,
                     onToggleTask = { viewModel.toggleTask(it) },
                     settings = liveSettings,
-                    onUpdateSettings = { viewModel.updateSettings(it) }
+                    onUpdateSettings = { viewModel.updateSettings(it) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }
         }

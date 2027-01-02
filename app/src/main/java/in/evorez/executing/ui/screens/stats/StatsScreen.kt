@@ -84,6 +84,7 @@ import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.CapabilityPreviewKind
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
+import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.HeatmapDayCell
 import `in`.evorez.executing.domain.engine.PeriodExecutionScore
 import `in`.evorez.executing.domain.engine.PremiumPlanCatalog
@@ -436,6 +437,76 @@ fun StatsScreen(
 
     val periodFocusMinutes = remember(focusSessions, rangeStart, effectiveEnd) {
         ExecutionStatsCalculator.summarizeFocus(focusSessions, rangeStart, effectiveEnd).totalMinutes
+    }
+
+    var ios18TrajectoryIndex by remember { mutableIntStateOf(1) }
+
+    if (settings.appEdition == AppEdition.CLASSIC) {
+        val ios18Palette = `in`.evorez.executing.ui.theme.Ios18Light
+        val ios18EightWeekValues = remember(eightWeekTrend) {
+            eightWeekTrend.map { (_, pct) -> if (pct == null) 0.06f else (pct / 100f).coerceIn(0.06f, 1f) }
+        }
+        val ios18EightWeekLabels = remember(eightWeekTrend) {
+            eightWeekTrend.map { (label, _) -> label.take(5) }
+        }
+        val ios18EightWeekAverage = remember(eightWeekTrend) {
+            val present = eightWeekTrend.mapNotNull { it.second }
+            if (present.isEmpty()) null else present.average().toInt()
+        }
+        val ios18Stability = remember(snapshot, allHabits) {
+            val enoughHistory = snapshot.sufficientAppHistory
+            if (!enoughHistory) 0.35f else {
+                val rate = (avgScore ?: 0).toFloat() / 100f
+                rate.coerceIn(0.2f, 1f)
+            }
+        }
+        val ios18ScheduledCount = remember(activeHabits, allLogs, today) {
+            val logs = allLogs.filter { it.dateIso == today.toString() }.associateBy { it.habitId }
+            HabitScheduleEngine.habitsForDate(activeHabits, logs, today).size
+        }
+        val ios18StableCount = remember(activeHabits, allLogs, today) {
+            val logs = allLogs.filter { it.dateIso == today.toString() }
+            logs.count { it.completed }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(ios18Palette.canvas)
+                .executingTopSafePadding()
+        ) {
+            Ios18InsightsBody(
+                palette = ios18Palette,
+                periodTab = periodTab,
+                onSelectPeriodTab = { tab ->
+                    periodTab = tab
+                    periodOffset = 0
+                },
+                rangeLabel = rangeLabel,
+                onPrevious = { periodOffset -= 1 },
+                onNext = { periodOffset += 1 },
+                score = avgScore,
+                scoreDelta = if (avgScore != null && previousPeriodScore.totalScore != null) {
+                    avgScore - previousPeriodScore.totalScore
+                } else { null },
+                completionPercent = periodScore.habitScore,
+                currentStreakDays = snapshot.topStreak,
+                bestStreakDays = snapshot.bestStreak365,
+                eightWeekValues = ios18EightWeekValues,
+                eightWeekLabels = ios18EightWeekLabels,
+                eightWeekAverage = ios18EightWeekAverage,
+                trajectorySelectedIndex = ios18TrajectoryIndex,
+                onSelectTrajectory = { ios18TrajectoryIndex = it },
+                stabilityRatio = ios18Stability,
+                stableHabitCount = ios18StableCount,
+                scheduledHabitCount = ios18ScheduledCount,
+                onOpenWeeklyReview = onOpenWeeklyReview,
+                onOpenFocus = onOpenFocus,
+                onOpenJournal = onOpenJournal,
+                onOpenTrackers = onOpenTrackers,
+                bottomClearance = bottomClearance
+            )
+        }
+        return
     }
 
     Column(
