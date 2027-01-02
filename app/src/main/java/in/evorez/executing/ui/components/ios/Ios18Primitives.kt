@@ -657,8 +657,8 @@ fun Ios18WeeklyBars(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height((height * fraction.coerceAtLeast(0.12f)))
-                    .clip(RoundedCornerShape(8.dp))
+                    .height(height * fraction.coerceAtLeast(0.22f))
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp, bottomStart = 4.dp, bottomEnd = 4.dp))
                     .background(
                         Brush.verticalGradient(
                             if (isHigh) listOf(palette.violet, palette.indigo)

@@ -442,7 +442,8 @@ fun StatsScreen(
     var ios18TrajectoryIndex by remember { mutableIntStateOf(1) }
 
     if (settings.appEdition == AppEdition.CLASSIC) {
-        val ios18Palette = `in`.evorez.executing.ui.theme.Ios18Light
+        val ios18Palette = if (colors.isDark) `in`.evorez.executing.ui.theme.Ios18Dark
+            else `in`.evorez.executing.ui.theme.Ios18Light
         val ios18EightWeekValues = remember(eightWeekTrend) {
             eightWeekTrend.map { (_, pct) -> if (pct == null) 0.06f else (pct / 100f).coerceIn(0.06f, 1f) }
         }

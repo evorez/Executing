@@ -373,7 +373,8 @@ fun HomeScreen(
     }
 
     if (settings.appEdition == AppEdition.CLASSIC) {
-    val ios18 = `in`.evorez.executing.ui.theme.Ios18Light
+    val ios18 = if (colors.isDark) `in`.evorez.executing.ui.theme.Ios18Dark
+        else `in`.evorez.executing.ui.theme.Ios18Light
     val ios18Haptics = haptics
     val ios18WeeklyActivity = remember(allHabits, allLogs, today) {
         (6 downTo 0).map { offset ->

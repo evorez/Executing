@@ -626,7 +626,8 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
 
     // iOS 18 base appearance (CLASSIC only). The legacy column below stays in the tree as a fallback.
     val ios18Base = settings.appEdition == `in`.evorez.executing.domain.model.AppEdition.CLASSIC
-    val ios18Palette = `in`.evorez.executing.ui.theme.Ios18Light
+    val ios18Palette = if (colors.isDark) `in`.evorez.executing.ui.theme.Ios18Dark
+        else `in`.evorez.executing.ui.theme.Ios18Light
     val ios18MonthRange = remember(selectedDate) {
         val start = selectedDate.withDayOfMonth(1)
         val end = selectedDate.withDayOfMonth(selectedDate.lengthOfMonth())
