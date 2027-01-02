@@ -115,7 +115,7 @@ import `in`.evorez.executing.domain.engine.DisciplineRankingState
 import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
-import LinkedTrackerEngine
+import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
 import `in`.evorez.executing.domain.engine.RewardsEngineSnapshot
 import `in`.evorez.executing.domain.engine.SmartNextActionEngine
 import `in`.evorez.executing.domain.engine.TopPriorityEngine
@@ -416,7 +416,7 @@ fun HomeScreen(
                                 haptics.buttonPress()
                                 showProfileSheet = true
                             }
-                            .semantics { contentDescription = stringResource(R.string.a11y_profile) },
+                            .semantics { contentDescription = "Open Profile & Settings" },
                         contentAlignment = Alignment.Center
                     ) {
                         val bmp = avatarBitmap
@@ -608,19 +608,29 @@ fun HomeScreen(
         val ios18ScoreDelta = if (ios18ScoreToday != null && ios18PreviousWeekRate != null) {
             ios18ScoreToday - ios18PreviousWeekRate
         } else { null }
-        val ios18Water = remember(trackers, trackerLogs, todayIso, settings.waterCupSizeMl) {
-            val tracker = trackers.firstOrNull {
+        val ios18WaterTracker = remember(trackers) {
+            trackers.firstOrNull {
                 it.key == "water" || it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
             }
-            if (tracker == null) null else {
-                val value = trackerLogs.firstOrNull { it.trackerId == tracker.id && it.dateIso == todayIso }?.value ?: 0.0
-                val cupDelta = LinkedTrackerEngine
-                    .waterCupDeltaInTrackerUnit(tracker, settings.waterCupSizeMl)
-                    .takeIf { it > 0.0 } ?: 1.0
-                val cups = (value / cupDelta).toInt().coerceAtLeast(0)
-                val targetCups = ((tracker.dailyTarget ?: (8.0 * cupDelta)) / cupDelta).toInt().coerceAtLeast(1)
-                tracker to Pair(cups, targetCups)
-            }
+        }
+        val ios18WaterLogs = remember(ios18WaterTracker, trackerLogs, todayIso) {
+            val trackerId = ios18WaterTracker?.id ?: return@remember emptyList()
+            trackerLogs.filter { it.trackerId == trackerId && it.dateIso == todayIso }
+        }
+        val ios18WaterCups = remember(ios18WaterLogs, ios18WaterTracker, settings.waterCupSizeMl) {
+            val tracker = ios18WaterTracker ?: return@remember 0
+            val cupDelta = LinkedTrackerEngine
+                .waterCupDeltaInTrackerUnit(tracker, settings.waterCupSizeMl)
+                .takeIf { it > 0.0 } ?: 1.0
+            val value = ios18WaterLogs.firstOrNull()?.value ?: 0.0
+            (value / cupDelta).toInt().coerceAtLeast(0)
+        }
+        val ios18WaterTargetCups = remember(ios18WaterTracker, settings.waterCupSizeMl) {
+            val tracker = ios18WaterTracker ?: return@remember 8
+            val cupDelta = LinkedTrackerEngine
+                .waterCupDeltaInTrackerUnit(tracker, settings.waterCupSizeMl)
+                .takeIf { it > 0.0 } ?: 1.0
+            ((tracker.dailyTarget ?: (8.0 * cupDelta)) / cupDelta).toInt().coerceAtLeast(1)
         }
         val ios18FocusMinutes = remember(focusSessions, today) {
             focusSessions
@@ -716,8 +726,8 @@ fun HomeScreen(
                 nextUpTitle = ios18NextUpTitle,
                 nextUpSubtitle = ios18NextUpSubtitle,
                 focusPaused = !settings.activeFocusRunning && settings.activeFocusAccumulatedMs > 0L,
-                waterCups = ios18Water?.second?.first ?: 0,
-                waterTargetCups = ios18Water?.second?.second ?: 8,
+                waterCups = ios18WaterCups,
+                waterTargetCups = ios18WaterTargetCups,
                 focusMinutes = ios18FocusMinutes,
                 focusGoalMinutes = settings.focusDailyGoalMinutes,
                 hasQuickActions = phase4Actions != null,
@@ -732,7 +742,7 @@ fun HomeScreen(
                 onOpenTimetable = { phase4Actions?.openTimetableImport?.invoke() },
                 onDismissNextUp = { smartNextRecommendation?.let { phase4Actions?.dismissSmartNextAction?.invoke(it.key) } },
                 onAddWater = {
-                    val tracker = ios18Water?.first
+                    val tracker = ios18WaterTracker
                     if (tracker != null) {
                         onLogTrackerValue(
                             tracker.id,
