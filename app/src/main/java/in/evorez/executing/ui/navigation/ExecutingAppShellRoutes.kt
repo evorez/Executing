@@ -502,7 +502,8 @@ private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNav
                     onCompleteCommitment = { viewModel.completeCommitmentChallenge(it) },
                     onDismissCommitment = { viewModel.dismissCommitmentChallenge(it) },
                     lastVariableRewardOutcome = s.lastVariableRewardOutcomeState.value,
-                    onDismissVariableReward = { viewModel.dismissVariableRewardOutcome() }
+                    onDismissVariableReward = { viewModel.dismissVariableRewardOutcome() },
+                    focusSessions = s.focusSessionsState.value
                 )
             }
         }
@@ -555,7 +556,8 @@ private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNav
                 allTasks = s.allTasksState.value,
                 onToggleTask = { viewModel.toggleTask(it) },
                 settings = liveSettings,
-                onUpdateSettings = { viewModel.updateSettings(it) }
+                onUpdateSettings = { viewModel.updateSettings(it) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) }
             )
         }
     }
@@ -680,7 +682,8 @@ private fun NavGraphBuilder.registerOnboardingAndHomeRoutes(s: ExecutingShellNav
                     allTasks = s.allTasksState.value,
                     onToggleTask = { viewModel.toggleTask(it) },
                     settings = liveSettings,
-                    onUpdateSettings = { viewModel.updateSettings(it) }
+                    onUpdateSettings = { viewModel.updateSettings(it) },
+                    onOpenSettings = { navController.navigate(Routes.SETTINGS) }
                 )
             }
         }
