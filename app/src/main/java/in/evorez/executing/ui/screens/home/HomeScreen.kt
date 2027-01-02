@@ -677,6 +677,7 @@ fun HomeScreen(
                 centerBadge = {},
                 rightContent = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val ios18ProfileLabel = stringResource(R.string.a11y_profile)
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
@@ -684,7 +685,7 @@ fun HomeScreen(
                                 .background(ios18.card)
                                 .border(0.5.dp, ios18.cardStroke, CircleShape)
                                 .clickable { ios18Haptics.buttonPress(); showProfileSheet = true }
-                                .semantics { contentDescription = stringResource(R.string.a11y_profile) },
+                                .semantics { contentDescription = ios18ProfileLabel },
                             contentAlignment = Alignment.Center
                         ) {
                             val bmp = avatarBitmap

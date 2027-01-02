@@ -297,7 +297,8 @@ internal fun Ios18HomeBody(
                     }
                 }
                 Ios18ProgressBar(
-                    fraction = if (scheduledCount <= 0) 0f else completedCount.toFloat() / scheduledCount
+                    fraction = if (scheduledCount <= 0) 0f else completedCount.toFloat() / scheduledCount,
+                    palette = palette
                 )
             }
         }

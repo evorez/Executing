@@ -642,7 +642,7 @@ private fun TasksScreenImpl(props: TasksScreenProps) {
     }
     val ios18CheckedIds = remember(ios18TodayLogs, ios18Scheduled) {
         ios18TodayLogs.values
-            .filter { it.completed }
+            .filter { it.state == HabitDayState.COMPLETED }
             .map { it.habitId }
             .toSet()
     }

@@ -465,8 +465,10 @@ fun StatsScreen(
             HabitScheduleEngine.habitsForDate(activeHabits, logs, today).size
         }
         val ios18StableCount = remember(activeHabits, allLogs, today) {
-            val logs = allLogs.filter { it.dateIso == today.toString() }
-            logs.count { it.completed }
+            val todayIsoStats = today.toString()
+            allLogs.count {
+                it.dateIso == todayIsoStats && it.state == HabitDayState.COMPLETED
+            }
         }
         Column(
             modifier = Modifier
