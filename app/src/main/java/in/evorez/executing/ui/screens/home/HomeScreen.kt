@@ -337,7 +337,7 @@ fun HomeScreen(
     val lavenderTint = if (colors.isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
     val indigoTint = if (colors.isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
 
-    Column(
+    if (settings.appEdition != AppEdition.CLASSIC) Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)

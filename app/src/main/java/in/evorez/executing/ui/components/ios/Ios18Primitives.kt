@@ -651,7 +651,7 @@ fun Ios18WeeklyBars(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        safe.forEachIndexed { index, value ->
+        safe.forEach { value ->
             val fraction = value.coerceIn(0f, 1f)
             val isHigh = fraction >= 0.7f
             Box(
