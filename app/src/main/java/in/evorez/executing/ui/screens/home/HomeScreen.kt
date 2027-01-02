@@ -112,7 +112,6 @@ import `in`.evorez.executing.domain.engine.AnalyticsCalculator
 import `in`.evorez.executing.domain.engine.CommitmentEngine
 import `in`.evorez.executing.domain.engine.DisciplineRank
 import `in`.evorez.executing.domain.engine.DisciplineRankingState
-import `in`.evorez.executing.domain.engine.ExecutionScoreCalculator
 import `in`.evorez.executing.domain.engine.ExecutionStatsCalculator
 import `in`.evorez.executing.domain.engine.HabitScheduleEngine
 import `in`.evorez.executing.domain.engine.LinkedTrackerEngine
@@ -215,8 +214,7 @@ fun HomeScreen(
     onCompleteCommitment: (CommitmentChallengeEntity) -> Unit = {},
     onDismissCommitment: (CommitmentChallengeEntity) -> Unit = {},
     lastVariableRewardOutcome: VariableRewardOutcome? = null,
-    onDismissVariableReward: () -> Unit = {},
-    focusSessions: List<`in`.evorez.executing.data.db.FocusSessionEntity> = emptyList()
+    onDismissVariableReward: () -> Unit = {}
 ) {
     val colors = ExecutingTheme.colors
     val haptics = LocalExecutingHaptics.current
@@ -337,231 +335,7 @@ fun HomeScreen(
     val lavenderTint = if (colors.isDark) Color(0xFFA78BFA) else Color(0xFF7C3AED)
     val indigoTint = if (colors.isDark) Color(0xFF60A5FA) else Color(0xFF2563EB)
 
-    val phase4Actions = LocalPhase4Actions.current
-    val smartNextRecommendation = remember(
-        settings.showSmartNextAction,
-        settings.showDayClosingPrompt,
-        settings.dismissedNextActionDateIso,
-        settings.dismissedNextActionKeys,
-        settings.dayClosingCompletedDateIso,
-        settings.waterCupSizeMl,
-        settings.activeFocusRunning,
-        settings.activeFocusAccumulatedMs,
-        settings.activeFocusLinkedHabitId,
-        settings.activeFocusLinkedTaskId,
-        settings.activeFocusLinkedGoalId,
-        settings.activeFocusLabel,
-        activeHabits,
-        allLogs,
-        allTasks,
-        allBlocks,
-        trackers,
-        today,
-        nowMinutes
-    ) {
-        if (!settings.showSmartNextAction) null
-        else SmartNextActionEngine.recommendNext(
-            today = today,
-            nowMinutes = nowMinutes,
-            habits = activeHabits,
-            habitLogs = allLogs,
-            tasks = allTasks,
-            blocks = allBlocks,
-            trackers = trackers,
-            settings = settings
-        )
-    }
-
-    if (settings.appEdition == AppEdition.CLASSIC) {
-    val ios18 = if (colors.isDark) `in`.evorez.executing.ui.theme.Ios18Dark
-        else `in`.evorez.executing.ui.theme.Ios18Light
-    val ios18Haptics = haptics
-    val ios18WeeklyActivity = remember(allHabits, allLogs, today) {
-        (6 downTo 0).map { offset ->
-            val day = today.minusDays(offset.toLong())
-            val stats = ExecutionStatsCalculator.computeStats(allHabits, allLogs, day, day, today = today)
-            val summary = stats.completionSummary
-            if (summary.scheduledCount <= 0) 0.08f
-            else summary.fraction.coerceIn(0.08f, 1f)
-        }
-    }
-    val ios18PreviousWeekRate = remember(allHabits, allLogs, today, settings.scoreWeights) {
-        val start = today.minusDays(7)
-        val end = today.minusDays(1)
-        ExecutionScoreCalculator.calculateForRange(
-            startDate = start,
-            endDate = end,
-            habits = allHabits,
-            logs = allLogs,
-            tasks = allTasks,
-            journalEntries = journalEntries,
-            trackerLogs = trackerLogs,
-            weights = settings.scoreWeights,
-            today = today
-        ).totalScore
-    }
-    val ios18ScoreToday = todayUnifiedStats.periodScore.totalScore
-    val ios18ScoreDelta = if (ios18ScoreToday != null && ios18PreviousWeekRate != null) {
-        ios18ScoreToday - ios18PreviousWeekRate
-    } else { null }
-    val ios18WaterTracker = remember(trackers) {
-        trackers.firstOrNull {
-            it.key == "water" || it.name.contains("water", ignoreCase = true) || it.name.contains("hydrat", ignoreCase = true)
-        }
-    }
-    val ios18WaterLogs = remember(ios18WaterTracker, trackerLogs, todayIso) {
-        val trackerId = ios18WaterTracker?.id ?: return@remember emptyList()
-        trackerLogs.filter { it.trackerId == trackerId && it.dateIso == todayIso }
-    }
-    val ios18WaterCups = remember(ios18WaterLogs, ios18WaterTracker, settings.waterCupSizeMl) {
-        val tracker = ios18WaterTracker ?: return@remember 0
-        val cupDelta = LinkedTrackerEngine
-            .waterCupDeltaInTrackerUnit(tracker, settings.waterCupSizeMl)
-            .takeIf { it > 0.0 } ?: 1.0
-        val value = ios18WaterLogs.firstOrNull()?.value ?: 0.0
-        (value / cupDelta).toInt().coerceAtLeast(0)
-    }
-    val ios18WaterTargetCups = remember(ios18WaterTracker, settings.waterCupSizeMl) {
-        val tracker = ios18WaterTracker ?: return@remember 8
-        val cupDelta = LinkedTrackerEngine
-            .waterCupDeltaInTrackerUnit(tracker, settings.waterCupSizeMl)
-            .takeIf { it > 0.0 } ?: 1.0
-        ((tracker.dailyTarget ?: (8.0 * cupDelta)) / cupDelta).toInt().coerceAtLeast(1)
-    }
-    val ios18FocusMinutes = remember(focusSessions, today) {
-        val todayIsoFocus = today.toString()
-        var total = 0
-        for (session in focusSessions) {
-            if (session.dateIso == todayIsoFocus && session.phase == `in`.evorez.executing.domain.model.FocusSessionPhase.WORK) {
-                total += session.elapsedSeconds
-            }
-        }
-        total / 60
-    }
-    val ios18NextUpTitle = when {
-        smartNextRecommendation != null -> smartNextRecommendation.title
-        settings.activeFocusRunning -> settings.activeFocusLabel.ifBlank { "Deep Work" }
-        else -> ""
-    }
-    val ios18NextUpSubtitle = when {
-        settings.activeFocusRunning -> settings.activeFocusLabel.trim().ifBlank { "Deep Work" }
-        smartNextRecommendation != null -> smartNextRecommendation.reasonTag
-        else -> ""
-    }
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ios18.canvas)
-            .executingTopSafePadding()
-    ) {
-        ExecutingHeaderBarRow(
-            modifier = Modifier.padding(horizontal = 0.dp),
-            horizontalPadding = 16.dp,
-            verticalPadding = 6.dp,
-            leftContent = { maxLeftWidth ->
-                ExecutingTopLeftBrand(
-                    editionSuffix = null,
-                    textColor = ios18.ink,
-                    iconSize = 30.dp,
-                    fontSize = 17.sp,
-                    letterSpacing = 0.85.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxWidth = maxLeftWidth
-                )
-            },
-            centerBadge = {},
-            rightContent = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val ios18ProfileLabel = stringResource(R.string.a11y_profile)
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(ios18.card)
-                            .border(0.5.dp, ios18.cardStroke, CircleShape)
-                            .clickable { ios18Haptics.buttonPress(); showProfileSheet = true }
-                            .semantics { contentDescription = ios18ProfileLabel },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val bmp = avatarBitmap
-                        if (bmp != null) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = stringResource(R.string.a11y_profile_photo),
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Outlined.Person,
-                                contentDescription = stringResource(R.string.a11y_profile),
-                                tint = ios18.violet,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        )
-        Ios18HomeBody(
-            palette = ios18,
-            settingsGreetingEnabled = settings.showGreetings,
-            greetingText = run {
-                val trimmedName = settings.userName.trim()
-                val timeWord = when (nowMinutes / 60) {
-                    in 4..11 -> "Good morning"
-                    in 12..16 -> "Good afternoon"
-                    else -> "Good evening"
-                }
-                if (trimmedName.isNotEmpty()) "$timeWord, $trimmedName" else timeWord
-            },
-            selectedDate = selectedDate,
-            today = today,
-            weekDays = weekDays,
-            completedCount = completedToday,
-            scheduledCount = effectiveScheduledToday,
-            todayRatePercent = todayRatePercent,
-            scorePercent = ios18ScoreToday ?: todayRatePercent,
-            scoreDeltaPercent = ios18ScoreDelta,
-            streakDays = topCurrentStreak,
-            weeklyActivity = ios18WeeklyActivity,
-            nextUpTitle = ios18NextUpTitle,
-            nextUpSubtitle = ios18NextUpSubtitle,
-            focusPaused = !settings.activeFocusRunning && settings.activeFocusAccumulatedMs > 0L,
-            waterCups = ios18WaterCups,
-            waterTargetCups = ios18WaterTargetCups,
-            focusMinutes = ios18FocusMinutes,
-            focusGoalMinutes = settings.focusDailyGoalMinutes,
-            hasQuickActions = phase4Actions != null,
-            onSelectDate = { iso -> selectedDateIso = iso; weekOffset = 0 },
-            onResetToday = { selectedDateIso = todayIso; weekOffset = 0 },
-            onOpenStreakDetails = { phase4Actions?.openStreakDetails?.invoke() },
-            onOpenFocus = onOpenFocus,
-            onOpenTasks = onOpenTasks,
-            onOpenStats = onOpenStats,
-            onQuickCapture = { phase4Actions?.openQuickCapture?.invoke() },
-            onOpenInbox = { phase4Actions?.openInbox?.invoke() },
-            onOpenTimetable = { phase4Actions?.openTimetableImport?.invoke() },
-            onDismissNextUp = { smartNextRecommendation?.let { phase4Actions?.dismissSmartNextAction?.invoke(it.key) } },
-            onAddWater = {
-                val tracker = ios18WaterTracker
-                if (tracker != null) {
-                    onLogTrackerValue(
-                        tracker.id,
-                        todayIso,
-                        (trackerLogs.firstOrNull { it.trackerId == tracker.id && it.dateIso == todayIso }?.value ?: 0.0) +
-                            LinkedTrackerEngine.waterCupDeltaInTrackerUnit(tracker, settings.waterCupSizeMl)
-                    )
-                    ios18Haptics.habitCheck(true)
-                }
-            },
-            isViewingToday = isViewingToday,
-            bottomClearance = bottomClearance
-        )
-    }
-    }
-
-    if (settings.appEdition != AppEdition.CLASSIC) Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.background)
@@ -764,9 +538,43 @@ fun HomeScreen(
             haptics.habitCheck(true)
         }
     }
+    val phase4Actions = LocalPhase4Actions.current
+    val nowMinutes = remember(today) { java.time.LocalTime.now().let { it.hour * 60 + it.minute } }
+    val smartNextRecommendation = remember(
+        settings.showSmartNextAction,
+        settings.showDayClosingPrompt,
+        settings.dismissedNextActionDateIso,
+        settings.dismissedNextActionKeys,
+        settings.dayClosingCompletedDateIso,
+        settings.waterCupSizeMl,
+        settings.activeFocusRunning,
+        settings.activeFocusAccumulatedMs,
+        settings.activeFocusLinkedHabitId,
+        settings.activeFocusLinkedTaskId,
+        settings.activeFocusLinkedGoalId,
+        settings.activeFocusLabel,
+        activeHabits,
+        allLogs,
+        allTasks,
+        allBlocks,
+        trackers,
+        today,
+        nowMinutes
+    ) {
+        if (!settings.showSmartNextAction) null
+        else SmartNextActionEngine.recommendNext(
+            today = today,
+            nowMinutes = nowMinutes,
+            habits = activeHabits,
+            habitLogs = allLogs,
+            tasks = allTasks,
+            blocks = allBlocks,
+            trackers = trackers,
+            settings = settings
+        )
+    }
 
     val densityTokens = ExecutingTheme.density
-    // iOS 18 base appearance (CLASSIC only): the classic list below stays intact as the fallback.
     LazyColumn(
         state = homeListState,
         modifier = Modifier.fillMaxSize(),
@@ -954,8 +762,8 @@ fun HomeScreen(
                                 weekDays.forEach { d ->
                                     val iso = d.toString()
                                     val isFuture = d.isAfter(today)
-                                    val isSelected = iso == selectedDateIso
                                     val isToday = d == today
+                                    val isSelected = iso == selectedDateIso
                                     val daySummary = remember(allHabits, allLogs, d, today, isFuture) {
                                         if (isFuture) null
                                         else {
